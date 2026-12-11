@@ -1,0 +1,74 @@
+# Projeto Salgados na VPS: banco, aplicação, HTTPS automático e backup diário.
+# Uso: copie .env.exemplo para .env, preencha e rode `docker compose up -d --build`.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: salgados
+      POSTGRES_PASSWORD: ${DB_SENHA:?defina DB_SENHA no .env}
+      POSTGRES_DB: salgados
+      TZ: America/Belem
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U salgados"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://salgados:${DB_SENHA}@db:5432/salgados
+      GESTOR_NOME: ${GESTOR_NOME:-Gestor}
+      GESTOR_EMAIL: ${GESTOR_EMAIL:?defina GESTOR_EMAIL no .env}
+      GESTOR_SENHA: ${GESTOR_SENHA:?defina GESTOR_SENHA no .env}
+      COOKIE_SEGURO: ${COOKIE_SEGURO:-sim}
+
+  # Proxy com certificado HTTPS automático (Let's Encrypt) para o domínio do .env.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on: [app]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_dados:/data
+      - caddy_config:/config
+
+  # Cópia de segurança diária em ./backups, guardando os últimos 30 dias.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${DB_SENHA}
+      TZ: America/Belem
+    volumes:
+      - ./backups:/backups
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while true; do
+          pg_dump -h db -U salgados salgados | gzip > /backups/salgados-$$(date +%F).sql.gz \
+            && echo "backup feito: $$(date)"
+          find /backups -name 'salgados-*.sql.gz' -mtime +30 -delete
+          sleep 86400
+        done
+
+volumes:
+  dados:
+  caddy_dados:
+  caddy_config:
