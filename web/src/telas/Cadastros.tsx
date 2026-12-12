@@ -140,6 +140,7 @@ const CAMPOS_PRODUTO: CampoDef[] = [
   { chave: 'validade_dias', rotulo: 'Validade congelado (dias)', tipo: 'numero' },
   { chave: 'ordem_recheio', rotulo: 'Ordem na fila (1 = recheio mais suave)', tipo: 'numero' },
   { chave: 'alergenico', rotulo: 'Bloco de alergênicos (crustáceos, peixes)', tipo: 'sim-nao' },
+  { chave: 'preco_venda_cento', rotulo: 'Preço de venda do cento (R$)', tipo: 'numero', ajuda: 'Preço que você cobra normalmente pelo cento. Deixe em branco para usar o preço mínimo calculado pela ficha.' },
   { chave: 'descricao', rotulo: 'Descrição para o cliente', ajuda: 'Texto curto que aparece no cartão enviado ao cliente. Ex.: "Recheio cremoso de frango desfiado."' },
   { chave: 'foto', rotulo: 'Foto do produto', tipo: 'foto' },
   { chave: 'ativo', rotulo: 'À venda', tipo: 'sim-nao' },
@@ -203,8 +204,10 @@ function Produtos({ gestor }: { gestor: boolean }) {
             {gestor && p.ficha && (p.sem_preco?.length
               ? <Selo cor="amarelo">custo incompleto</Selo>
               : <>
-                <span className="obj-numero">{brl(p.custo_total_cento)} <small>o cento</small> {p.preco_estimado?.length > 0 && <Selo cor="amarelo">estimado</Selo>}</span>
-                <small>preço mínimo {brl(p.preco_minimo_cento_direto)} direto · {brl(p.preco_minimo_cento_ifood)} iFood</small>
+                {p.preco_venda_cento
+                  ? <span className="obj-numero">{brl(p.preco_venda_cento)} <small>o cento</small> <Selo cor="verde">tabela</Selo></span>
+                  : <span className="obj-numero" style={{ color: 'var(--suave)' }}>{brl(p.preco_minimo_cento_direto)} <small>o cento (mínimo)</small></span>}
+                <small>custo {brl(p.custo_total_cento)} · mín. {brl(p.preco_minimo_cento_direto)} direto · {brl(p.preco_minimo_cento_ifood)} iFood {p.preco_estimado?.length > 0 && <Selo cor="amarelo">estimado</Selo>}</small>
               </>)}
           </Objeto>
         </div>

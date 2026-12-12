@@ -267,9 +267,8 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
     if (nova === 0) {
       setItens((prev) => prev.filter((i) => i.produto_id !== produto.id));
     } else if (atual === 0) {
-      const precoBase = gestor && produto.preco_minimo_cento_direto
-        ? Math.ceil(produto.preco_minimo_cento_direto / 100 * 100) / 100
-        : 0;
+      const precoCento = produto.preco_venda_cento ?? produto.preco_minimo_cento_direto;
+    const precoBase = gestor && precoCento ? Math.ceil(precoCento / 100 * 100) / 100 : 0;
       setItens((prev) => [...prev, { produto_id: produto.id, quantidade: nova, preco: precoBase, nome: produto.nome, tamanho: produto.tamanho }]);
     } else {
       setItens((prev) => prev.map((i) => i.produto_id === produto.id ? { ...i, quantidade: nova } : i));

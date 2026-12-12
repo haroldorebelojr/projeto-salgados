@@ -280,7 +280,7 @@ export async function registrarCadastros(app: FastifyInstance) {
 
   // ---------- Produtos e fichas técnicas ----------
   crud(app, 'produtos', 'produto', ['nome', 'tipo', 'categoria', 'tamanho', 'peso_g', 'formato', 'bico', 'validade_dias',
-    'alergenico', 'ordem_recheio', 'codigo', 'descricao', 'ativo'], {
+    'alergenico', 'ordem_recheio', 'codigo', 'descricao', 'preco_venda_cento', 'ativo'], {
     depois: async (id, corpo, ctx) => {
       if (corpo.foto === undefined) return;
       if (!corpo.foto) { await q('delete from produto_foto where produto_id = $1', [id], ctx.cx); return; }
