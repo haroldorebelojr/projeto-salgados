@@ -4,6 +4,8 @@ WORKDIR /w
 COPY web/package*.json ./
 RUN npm ci
 COPY web/ .
+# demo.ts importa o motor de cálculos do servidor; precisa estar disponível no build
+COPY server/src/dominio /server/src/dominio
 RUN npm run build
 
 FROM node:22-alpine AS server
