@@ -309,18 +309,28 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
     return itens.find((i) => i.produto_id === produtoId)?.quantidade ?? 0;
   }
 
-  function atualizarQtd(produto: any, delta: number) {
-    const atual = qtdNoItem(produto.id);
-    const nova = Math.max(0, atual + delta);
+  function definirQtd(produto: any, qtd: number) {
+    const nova = Math.max(0, qtd);
     if (nova === 0) {
       setItens((prev) => prev.filter((i) => i.produto_id !== produto.id));
-    } else if (atual === 0) {
+    } else if (!itens.find((i) => i.produto_id === produto.id)) {
       const precoCento = produto.preco_venda_cento ?? produto.preco_minimo_cento_direto;
-    const precoBase = gestor && precoCento ? Math.ceil(precoCento / 100 * 100) / 100 : 0;
+      const precoBase = gestor && precoCento ? Math.ceil(precoCento / 100 * 100) / 100 : 0;
       setItens((prev) => [...prev, { produto_id: produto.id, quantidade: nova, preco: precoBase, nome: produto.nome, tamanho: produto.tamanho }]);
     } else {
       setItens((prev) => prev.map((i) => i.produto_id === produto.id ? { ...i, quantidade: nova } : i));
     }
+  }
+
+  function atualizarQtd(produto: any, delta: number) {
+    definirQtd(produto, qtdNoItem(produto.id) + delta);
+  }
+
+  function digitarQtd(produto: any, texto: string) {
+    const n = parseInt(texto, 10);
+    if (isNaN(n) || n <= 0) { definirQtd(produto, 0); return; }
+    // Arredonda para cima para o múltiplo de 10 mais próximo
+    definirQtd(produto, Math.ceil(n / 10) * 10);
   }
 
   function atualizarItem(id: number, parte: Partial<{ quantidade: number; preco: number }>) {
@@ -452,8 +462,10 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
             {/* Sub-view: tamanhos do grupo aberto */}
             {grupoAberto ? (
               <>
-                <button type="button" className="fantasma" style={{ alignSelf: 'flex-start' }} onClick={() => setGrupoAberto(null)}>← Voltar</button>
-                <h4 style={{ margin: 0 }}>{grupoAberto}</h4>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', borderBottom: '1px solid var(--borda)', paddingBottom: '.5rem' }}>
+                  <button type="button" className="fantasma" style={{ minHeight: 44, minWidth: 44, fontSize: '1.3rem', padding: '0 .5rem' }} onClick={() => setGrupoAberto(null)} aria-label="Voltar">←</button>
+                  <strong style={{ fontSize: '1.1rem' }}>{grupoAberto}</strong>
+                </div>
                 <div className="grade-obj">
                   {((grupoPorNome as any)[grupoAberto]?.variantes ?? []).map((v: any) => {
                     const q = qtdNoItem(v.id);
@@ -462,12 +474,36 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                         {v.foto_v && <img src={`/api/produtos/${v.id}/foto?v=${v.foto_v}`} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: '.5rem' }} loading="lazy" />}
                         <strong>{v.tamanho}</strong>
                         <small>{v.peso_g} g · {v.categoria === 'nobre' ? 'Nobre' : 'Padrão'}</small>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                          <button type="button" className="fantasma" style={{ minHeight: 44, minWidth: 44, fontSize: '1.4rem', fontWeight: 'bold' }} onClick={() => atualizarQtd(v, -10)}>−</button>
-                          <span style={{ fontSize: '1.1rem', minWidth: '2.5rem', textAlign: 'center' }}>{q > 0 ? q : '0'}</span>
-                          <button type="button" className="fantasma" style={{ minHeight: 44, minWidth: 44, fontSize: '1.4rem', fontWeight: 'bold' }} onClick={() => atualizarQtd(v, 10)}>+</button>
+                        {/* Botões rápidos de adição */}
+                        <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                          {[10, 50, 100, 1000].map((n) => (
+                            <button key={n} type="button" className="fantasma" style={{ minHeight: 40, padding: '0 .5rem', fontSize: '.85rem' }}
+                              onClick={() => atualizarQtd(v, n)}>+{n}</button>
+                          ))}
                         </div>
-                        {q > 0 && <small style={{ color: 'var(--verde)' }}>✓ {q} un.</small>}
+                        {/* Campo de digitação + quantidade atual */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
+                          <input type="number" min="0" step="10" inputMode="numeric"
+                            value={q > 0 ? q : ''}
+                            placeholder="0"
+                            style={{ width: '5rem', textAlign: 'center', minHeight: 44, fontSize: '1.1rem' }}
+                            onChange={(e) => digitarQtd(v, e.target.value)}
+                            onBlur={(e) => { if (!e.target.value) definirQtd(v, 0); }}
+                          />
+                          <span style={{ fontSize: '.9rem', color: 'var(--suave)' }}>un.</span>
+                        </div>
+                        {/* Botões rápidos de redução */}
+                        {q > 0 && (
+                          <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                            {[10, 50, 100, 1000].filter((n) => n <= q).map((n) => (
+                              <button key={n} type="button" className="fantasma" style={{ minHeight: 40, padding: '0 .5rem', fontSize: '.85rem', color: 'var(--vermelho)' }}
+                                onClick={() => atualizarQtd(v, -n)}>−{n}</button>
+                            ))}
+                            <button type="button" className="fantasma" style={{ minHeight: 40, padding: '0 .5rem', fontSize: '.85rem', color: 'var(--vermelho)' }}
+                              onClick={() => definirQtd(v, 0)}>✕ zerar</button>
+                          </div>
+                        )}
+                        {q > 0 && <small style={{ color: 'var(--verde)', fontWeight: 600 }}>✓ {q} unidades</small>}
                       </div>
                     );
                   })}
