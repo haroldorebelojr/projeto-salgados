@@ -36,7 +36,11 @@ export function Clientes() {
 
 function FormCliente({ cliente, onFechar, onSalvar }: { cliente: any; onFechar: () => void; onSalvar: () => void }) {
   const novo = !cliente.id;
-  const [c, setC] = useState({ nome: '', whatsapp: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade_uf: '', email: '', cpf_cnpj: '', origem: '', ativo: true, restricao: '', ...cliente });
+  // Se o cliente tem endereco antigo mas ainda não tem logradouro separado, usa o endereco como logradouro.
+  const clienteBase = { nome: '', whatsapp: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade_uf: '', email: '', cpf_cnpj: '', origem: '', ativo: true, restricao: '' };
+  const clienteInicial = { ...clienteBase, ...cliente };
+  if (!clienteInicial.logradouro && clienteInicial.endereco) clienteInicial.logradouro = clienteInicial.endereco;
+  const [c, setC] = useState(clienteInicial);
   const [erro, setErro] = useState('');
   const [buscandoCep, setBuscandoCep] = useState(false);
   const mudar = (campo: string, valor: string) => setC((x: any) => ({ ...x, [campo]: valor }));
