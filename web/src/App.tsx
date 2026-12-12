@@ -11,8 +11,11 @@ import { Clientes } from './telas/Clientes';
 import { Mapa } from './telas/Mapa';
 import { Pedidos } from './telas/Pedidos';
 import { Config } from './telas/Config';
+import { Producao } from './telas/Producao';
+import { Freezer } from './telas/Freezer';
+import { CerebroIA } from './telas/CerebroIA';
 
-type Tela = 'hoje' | 'posso' | 'pedido' | 'estoque' | 'compras' | 'cadastros' | 'clientes' | 'pedidos' | 'mapa' | 'config';
+type Tela = 'hoje' | 'posso' | 'pedido' | 'estoque' | 'compras' | 'cadastros' | 'clientes' | 'pedidos' | 'mapa' | 'config' | 'producao' | 'freezer' | 'cerebro';
 
 // Cada perfil vê um menu diferente. Funcionários não veem custos nem configurações.
 const MENU: { id: Tela; rotulo: string; icone: string; perfis: Perfil[] }[] = [
@@ -25,13 +28,18 @@ const MENU: { id: Tela; rotulo: string; icone: string; perfis: Perfil[] }[] = [
   { id: 'clientes', rotulo: 'Clientes', icone: '👥', perfis: ['gestor'] },
   { id: 'pedidos', rotulo: 'Pedidos', icone: '📋', perfis: ['gestor', 'expedicao', 'producao'] },
   { id: 'mapa', rotulo: 'Mapa de rota', icone: '🗺', perfis: ['gestor', 'expedicao'] },
+  { id: 'producao', rotulo: 'Produção', icone: '🍳', perfis: ['gestor', 'producao'] },
+  { id: 'freezer', rotulo: 'Freezer', icone: '❄', perfis: ['gestor', 'producao', 'expedicao'] },
+  { id: 'cerebro', rotulo: 'Gerente IA', icone: '🧠', perfis: ['gestor'] },
   { id: 'config', rotulo: 'Configurações', icone: '⚙', perfis: ['gestor'] },
 ];
 // Palavras que levam a cada tela no comando de voz ("estoque", "ir para compras"...).
 const VOZ: [RegExp, Tela][] = [
   [/\b(hoje|in[ií]cio)\b/, 'hoje'], [/\b(posso produzir|produzir|produ[cç][aã]o)\b/, 'posso'], [/\bcalcular pedido/, 'pedido'],
   [/\b(estoque|contagem)\b/, 'estoque'], [/\bcompra/, 'compras'], [/\b(receita|ficha|insumo|produto|salgado)/, 'cadastros'],
-  [/\bcliente/, 'clientes'], [/\bpedido/, 'pedidos'], [/\b(mapa|rota|entrega)/, 'mapa'], [/\bconfigura/, 'config'],
+  [/\bcliente/, 'clientes'], [/\bpedido/, 'pedidos'], [/\b(mapa|rota|entrega)/, 'mapa'],
+  [/\b(produ[cç][aã]o|lote|batelada)/, 'producao'], [/\bfreezer/, 'freezer'], [/\b(ia|gerente|cerebro)/, 'cerebro'],
+  [/\bconfigura/, 'config'],
 ];
 
 const guardado = (chave: string) => { try { return localStorage.getItem(chave); } catch { return null; } };
@@ -124,6 +132,9 @@ export function App() {
         {atual.id === 'clientes' && <Clientes />}
         {atual.id === 'pedidos' && <Pedidos gestor={usuario.perfil === 'gestor'} />}
         {atual.id === 'mapa' && <Mapa />}
+        {atual.id === 'producao' && <Producao gestor={usuario.perfil === 'gestor'} />}
+        {atual.id === 'freezer' && <Freezer perfil={usuario.perfil} />}
+        {atual.id === 'cerebro' && <CerebroIA />}
         {atual.id === 'config' && <Config />}
       </main>
       {fala.suportado && (

@@ -1,6 +1,6 @@
 # Sistema do Projeto Salgados — estado do desenvolvimento
 
-Atualizado em 11/12/2026. Versão 0.16: revisão geral antes de seguir para o Claude Code (ver "Revisão de 11/12/2026").
+Atualizado em 12/12/2026. Versão 0.18: etapa 5 (Produção e Freezer) + Gerente IA implementados.
 
 Telas navegáveis para análise (dados de exemplo, nada é gravado): https://claude.ai/artifact/5HvnVjaCcemYxAg62GrE77
 O planejamento original está no documento "Fábrica de Salgados — Estrutura da Empresa e Sistemática"
@@ -12,7 +12,7 @@ O planejamento original está no documento "Fábrica de Salgados — Estrutura d
 - Servidor: Node 22, TypeScript, Fastify. Banco: PostgreSQL 16. Telas: React + Vite, servidas pelo próprio servidor.
 - HTTPS automático com Caddy; backup diário do banco em `./backups` (30 dias).
 - Login: gestor por e-mail e senha; equipe por PIN (4 a 6 dígitos). Sessão em cookie httpOnly. Bloqueio após 5 erros em 5 minutos.
-- Migrações em SQL puro (`server/migrations`, hoje 001 a 009), aplicadas na subida.
+- Migrações em SQL puro (`server/migrations`, hoje 001 a 014), aplicadas na subida.
 - Motor de cálculos em funções puras (`server/src/dominio/calculos.ts`), com os 7 casos de teste da Definição do sistema e mais 2 dos custos (perda e rateio).
 - `npm run demo` (pasta `web`) gera a página única das telas navegáveis; `scripts/preparar-exemplo.sh` e
   `scripts/capturar-demo.py` atualizam os dados dela a partir de um servidor local.
@@ -97,14 +97,52 @@ Aprovadas e ainda por fazer:
 - Preços de 24/11/2026 (`server/src/precos.ts`): 17 coletados no Atacadão Belém Portal da Amazônia e 12 sugeridos,
   marcados como "estimado" até a primeira compra recebida.
 
+## Pronto e conferido (etapa 6)
+
+6. **Vendas e entrega** — concluída em 12/12/2026:
+   - **Clientes**: cadastro completo com CEP (preenchimento automático via ViaCEP), campos separados para
+     logradouro, número, complemento, bairro e cidade/UF. Restrição (alerta vermelho) e ativo/inativo.
+     Busca por nome, WhatsApp, endereço e origem.
+   - **Pedidos**: tela com filtro por período (Próximos 10 — padrão por urgência —, Hoje, Semana, 15 dias, Mês).
+     Formulário em 4 passos: busca de cliente, data/hora da entrega, seleção visual de produtos (estilo
+     McDonald's com abas por tipo, botões +10/+50/+100/+1000 e campo direto arredondando para o múltiplo de 10),
+     fechamento financeiro com frete + desconto + sinal, e confirmação com impressão.
+   - **Referência**: cada pedido recebe o número GPA-XXXXX exibido no cartão e no modal.
+   - **Impressão**: recibo e etiquetas por caixa (com QR Code), via `createPortal` para funcionar com
+     `@media print` mesmo com `#raiz` oculto.
+   - **Situação**: avança/cancela com caixa de confirmação visual (sem `window.confirm`). Feedback verde após
+     cada ação. Recarrega o pedido completo (com joins) para evitar tela em branco.
+   - **Sinal**: botão Pix / Cartão com confirmação; ao pagar o sinal de um pedido aguardando_pagamento,
+     situação avança para confirmado automaticamente.
+   - **Mapa de rota**: tela com marcadores por pedido, geocodificação via Nominatim (OpenStreetMap), botão
+     "Abrir no Google Maps" para navegação.
+   - **Notificação WhatsApp**: webhook n8n acionado ao confirmar e ao expedir, com número de referência
+     GPA-XXXXX e horário de entrega. Não bloqueia se o n8n estiver fora.
+   - **Migrações**: 011 (cliente ativo/restricao), 012 (produto tipo), 013 (pedido desconto), 014 (produto preco_venda_cento).
+   - **Preço de venda do cento**: configurável por produto em Cadastros, mostrado em verde no cartão.
+
+## Pronto e conferido (etapa 5)
+
+5. **Produção e Freezer** — concluído em 12/12/2026:
+   - **Freezer visual**: zonas (prateleiras/gavetas) com slots coloridos por status (livre, ok, aviso, vencido, temp).
+     Cada slot mostra produto, barra de ocupação, dias restantes e temperatura. Toque para ver detalhes ou agir.
+   - **FEFO automático**: sistema sempre indica qual slot retirar primeiro (produzido mais antigo primeiro).
+   - **Temperatura**: cada zona registra leituras manuais com alerta visual quando fora da faixa do produto.
+   - **Kanban de produção**: três colunas — Planejado / Em Produção / No Freezer. Perfil `producao` avança cada etapa.
+   - **Bateladas**: planejadas pelo gestor, iniciadas/concluídas pela produção. Registra quantidade real vs planejada.
+     Alerta de desperdício quando perda > esperado pela ficha técnica. Calcula insumos consumidos ao concluir.
+   - **Etiqueta do lote**: impressão com produto, slot, datas de produção e validade ao alocar no freezer.
+   - **Relatório diário**: lotes concluídos, quantidade real vs planejada, % de perda, insumos consumidos. Pode reimprimir qualquer dia.
+   - **Gerente IA** (tela `cerebro`, só gestor): chama Claude via `ANTHROPIC_API_KEY`. Analisa freezer + demanda +
+     pedidos + perdas + insumos e retorna: sugestões de produção com prioridade (urgente/normal/desnecessário),
+     análise perda vs desperdício, insumos críticos, alertas e **conduta diária** por perfil (produção/expedição/gestor).
+     Sem a chave da API, usa cálculo local como fallback.
+   - **Migração 015**: altera `batelada` (torna plano_id opcional, adiciona situacao/rastreabilidade), cria
+     `freezer_zona`, `freezer_slot`, `slot_ocupacao`, `batelada_insumo`, `temperatura_registro`. Adiciona
+     `validade_congelado_dias`, `temperatura_min`, `temperatura_max` ao produto.
+
 ## Falta
 
-5. Produção: plano da semana, fila sequencial na tela, etapas da batelada, lote, etiqueta com QR Code.
-6. Vendas e entrega (pedido do Haroldo em 11/12/2026: "todo o fluxo de venda e entrega"): cadastro de clientes,
-   pedido com data e itens, forma de pagamento e sinal, reserva de lotes, lista de fritura, expedição, e mapa para
-   montar a melhor rota de entrega. Só as tabelas existem (`cliente`, `pedido`, `pedido_item`, `pedido_lote`);
-   nenhuma tela ou rota foi feita. O cliente já tem endereço e o pedido já tem pagamento, forma (congelado ou frito) e
-   situação; faltam no banco a taxa de entrega, o sinal e a localização (latitude e longitude) para o mapa.
 7. Registros e perdas.
 8. Painel do gestor.
 
@@ -121,3 +159,7 @@ uso sem internet; teste do `docker compose up` em uma VPS real.
 - Taxas do PagSeguro, comissão do iFood e imposto (parâmetros estão em 0).
 - Repositório Git para o código.
 - Modelo e tamanho do tablet, para ajustar as telas à resolução dele.
+- **`ANTHROPIC_API_KEY`** no `.env` / variáveis do Docker para ativar o Gerente IA (Claude).
+  Sem ela, o sistema usa cálculo local como fallback. Chave criada em console.anthropic.com.
+- Cadastrar zonas e slots do freezer real (nome, código, capacidade) após implantar.
+- Validar validade congelada e faixas de temperatura com a engenheira de produção.

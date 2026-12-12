@@ -33,6 +33,7 @@ services:
       GESTOR_EMAIL: ${GESTOR_EMAIL:?defina GESTOR_EMAIL no .env}
       GESTOR_SENHA: ${GESTOR_SENHA:?defina GESTOR_SENHA no .env}
       COOKIE_SEGURO: ${COOKIE_SEGURO:-sim}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     networks:
       - interna
       - chatbot_interna

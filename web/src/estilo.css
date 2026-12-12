@@ -306,3 +306,56 @@ h2 small { font-size: 1rem; margin-left: .5rem; }
 .rota-info { flex: 1; display: grid; gap: .15rem; }
 .rota-info strong { font-size: 1rem; }
 .rota-info small { color: var(--suave); }
+
+/* ---- Kanban de produção ---- */
+.kanban { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; align-items: start; }
+@media (max-width: 800px) { .kanban { grid-template-columns: 1fr; } }
+.kanban-coluna { background: var(--fundo); border: 1px solid var(--linha); border-radius: var(--raio); padding: .75rem; display: grid; gap: .6rem; }
+.kanban-col-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: .5rem; border-bottom: 1px solid var(--linha); }
+.kanban-cont { background: var(--linha); color: var(--suave); font-size: .8rem; font-weight: 700; padding: .15rem .55rem; border-radius: 20px; }
+.kanban-card { text-align: left; display: grid; gap: .3rem; padding: .9rem; background: var(--cartao); border: 1px solid var(--linha); border-radius: 10px; cursor: pointer; width: 100%; }
+.kanban-card:hover { border-color: var(--marca); }
+.kanban-card strong { font-size: 1rem; }
+.kanban-card small { color: var(--suave); font-size: .82rem; }
+.kanban-qty { font-size: 1.3rem; font-weight: 700; color: var(--marca); }
+
+/* ---- Freezer visual ---- */
+.freezer-zona { margin-bottom: 1.5rem; }
+.zona-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .75rem; flex-wrap: wrap; gap: .5rem; padding-bottom: .5rem; border-bottom: 2px solid var(--linha); }
+.zona-header h2 { margin: 0; font-size: 1.1rem; }
+.zona-temp { display: flex; align-items: center; gap: .5rem; cursor: pointer; }
+.slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: .6rem; }
+.freezer-slot { display: grid; gap: .3rem; padding: .75rem; border-radius: 10px; border: 2px solid var(--linha); background: var(--cartao); cursor: pointer; text-align: center; min-height: 100px; align-content: center; transition: border-color .15s; }
+.freezer-slot:hover { border-color: var(--marca); }
+.freezer-slot.slot-livre { background: #f8f4f0; color: var(--suave); border-style: dashed; }
+.freezer-slot.slot-ok { border-color: #86efac; background: #f0fdf4; }
+.freezer-slot.slot-aviso { border-color: #fcd34d; background: #fffbeb; }
+.freezer-slot.slot-vencido { border-color: var(--vermelho); background: var(--vermelho-f); }
+.freezer-slot.slot-temp { border-color: #fb923c; background: #fff7ed; }
+.freezer-slot.slot-adicionar { border-style: dashed; color: var(--suave); font-size: .85rem; min-height: 60px; }
+.slot-codigo { font-weight: 700; font-size: 1.1rem; letter-spacing: .05em; }
+.slot-produto { font-size: .82rem; font-weight: 600; line-height: 1.2; }
+.slot-livre { font-size: .85rem; font-weight: 600; display: grid; gap: .2rem; }
+.slot-livre small { font-size: .78rem; color: var(--suave); }
+.slot-qtd { font-weight: 700; font-size: 1rem; }
+.slot-qtd small { font-weight: 400; font-size: .8rem; color: var(--suave); }
+.slot-status { font-size: .78rem; font-weight: 600; }
+.barra-ocup-bg { width: 100%; height: 6px; background: var(--linha); border-radius: 3px; overflow: hidden; }
+.barra-ocup-fill { height: 100%; border-radius: 3px; transition: width .3s; }
+.slot-detalhe-livre { text-align: center; padding: 1.5rem; color: var(--suave); }
+
+/* ---- Stats / indicadores ---- */
+.stat-caixa { background: var(--fundo); border: 1px solid var(--linha); border-radius: 10px; padding: .75rem 1rem; text-align: center; }
+.stat-caixa > span { display: block; font-size: 1.75rem; font-weight: 700; color: var(--marca); }
+.stat-caixa > small { font-size: .8rem; color: var(--suave); }
+
+/* ---- Etiqueta de lote (impressão) ---- */
+.etiqueta-lote { display: none; }
+@media print {
+  body[data-print-tipo="etiqueta-lote"] #raiz { display: none; }
+  body[data-print-tipo="etiqueta-lote"] .etiqueta-lote { display: block; }
+  body[data-print-tipo="relatorio-producao"] #raiz { display: none; }
+  .etiq-lote-caixa { border: 2px solid #000; padding: 1rem; max-width: 300px; margin: 1rem auto; font-family: monospace; }
+  .etiq-lote-titulo { font-size: 1.1rem; font-weight: 700; border-bottom: 1px solid #000; margin-bottom: .5rem; padding-bottom: .5rem; }
+  .etiq-lote-linha { font-size: .9rem; margin: .2rem 0; }
+}

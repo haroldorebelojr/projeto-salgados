@@ -10,6 +10,7 @@ import { registrarCadastros } from './rotas/cadastros.js';
 import { registrarCalculos } from './rotas/calculos.js';
 import { registrarEstoque } from './rotas/estoque.js';
 import { registrarVendas } from './rotas/vendas.js';
+import { registrarProducao } from './rotas/producao.js';
 import { semear } from './semente.js';
 
 const app = Fastify({ logger: { level: process.env.LOG_NIVEL ?? 'info' }, trustProxy: true });
@@ -35,6 +36,7 @@ await registrarCadastros(app);
 await registrarEstoque(app);
 await registrarCalculos(app);
 await registrarVendas(app);
+await registrarProducao(app);
 
 app.get('/api/saude', async () => {
   await q('select 1');
