@@ -1,4 +1,5 @@
-# Projeto Salgados na VPS: banco, aplicação, HTTPS automático e backup diário.
+# Projeto Salgados na VPS: banco, aplicação, backup diário.
+# O HTTPS é feito pelo Caddy do projeto chatbot (rede chatbot_interna).
 # Uso: copie .env.exemplo para .env, preencha e rode `docker compose up -d --build`.
 services:
   db:
@@ -16,9 +17,12 @@ services:
       interval: 5s
       timeout: 3s
       retries: 20
+    networks:
+      - interna
 
   app:
     build: .
+    container_name: salgados-app
     restart: unless-stopped
     depends_on:
       db:
@@ -29,21 +33,9 @@ services:
       GESTOR_EMAIL: ${GESTOR_EMAIL:?defina GESTOR_EMAIL no .env}
       GESTOR_SENHA: ${GESTOR_SENHA:?defina GESTOR_SENHA no .env}
       COOKIE_SEGURO: ${COOKIE_SEGURO:-sim}
-
-  # Proxy com certificado HTTPS automático (Let's Encrypt) para o domínio do .env.
-  caddy:
-    image: caddy:2-alpine
-    restart: unless-stopped
-    depends_on: [app]
-    ports:
-      - "80:80"
-      - "443:443"
-    environment:
-      DOMINIO: ${DOMINIO:?defina DOMINIO no .env}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_dados:/data
-      - caddy_config:/config
+    networks:
+      - interna
+      - chatbot_interna
 
   # Cópia de segurança diária em ./backups, guardando os últimos 30 dias.
   backup:
@@ -67,8 +59,13 @@ services:
           find /backups -name 'salgados-*.sql.gz' -mtime +30 -delete
           sleep 86400
         done
+    networks:
+      - interna
+
+networks:
+  interna:
+  chatbot_interna:
+    external: true
 
 volumes:
   dados:
-  caddy_dados:
-  caddy_config:
