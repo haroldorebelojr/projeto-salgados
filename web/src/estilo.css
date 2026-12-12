@@ -242,6 +242,8 @@ html.cozinha .selo { font-size: .85rem; padding: .2rem .7rem; }
   .print-corpo ul { font-size: 10pt; margin: .3rem 0; }
   .print-corpo p { font-size: 10pt; margin-bottom: .2rem; }
   /* Recibo e etiquetas do pedido */
+  body[data-print-tipo="recibo"] .etiquetas-pedido { display: none; }
+  body[data-print-tipo="etiquetas"] .recibo-pedido { display: none; }
   .recibo-pedido { page-break-after: always; }
   .etiquetas-pedido { page-break-before: always; }
 }

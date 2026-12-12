@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api, brl, Busca, contem, Erro, mascaraTelefone, Modal, Objeto, Passo, Selo, useDados, Vazio } from '../ui';
 
 type Situacao = 'aguardando_pagamento' | 'confirmado' | 'em_preparo' | 'expedido' | 'cancelado';
@@ -343,12 +344,14 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
   }
 
   function imprimir(tipo: 'recibo' | 'etiquetas') {
-    if (!areaImpressao.current || !pedidoSalvo) return;
-    areaImpressao.current.dataset.tipo = tipo;
+    if (!pedidoSalvo) return;
+    document.body.dataset.printTipo = tipo;
     window.print();
+    // limpa após imprimir
+    setTimeout(() => delete document.body.dataset.printTipo, 500);
   }
 
-  return (
+  const modal = (
     <Modal titulo="Novo pedido" onFechar={onFechar} largo>
       <div className="pilha">
         {/* Indicador de passo */}
@@ -623,20 +626,24 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
 
       </div>
 
-      {/* Área de impressão (escondida na tela, visível só ao imprimir) */}
-      <div className="so-impressao" ref={areaImpressao} style={{ display: 'none' }}>
-        {pedidoSalvo && (
-          <ImprimirPedido
-            pedidoId={pedidoSalvo.id}
-            cliente={(clientes ?? []).find((c: any) => String(c.id) === clienteId)}
-            entregaEm={entregaEm} canal={canal} forma={forma}
-            itens={itens} subtotal={subtotal} taxaEntrega={taxaEntrega} desconto={desconto} total={total}
-            sinalSugerido={sinalSugerido} observacao={observacao} gestor={gestor}
-          />
-        )}
-      </div>
     </Modal>
   );
+
+  // Portal: renderiza fora do #raiz para que o @media print funcione corretamente.
+  const printPortal = pedidoSalvo ? createPortal(
+    <div className="so-impressao" ref={areaImpressao}>
+      <ImprimirPedido
+        pedidoId={pedidoSalvo.id}
+        cliente={(clientes ?? []).find((c: any) => String(c.id) === clienteId)}
+        entregaEm={entregaEm} canal={canal} forma={forma}
+        itens={itens} subtotal={subtotal} taxaEntrega={taxaEntrega} desconto={desconto} total={total}
+        sinalSugerido={sinalSugerido} observacao={observacao} gestor={gestor}
+      />
+    </div>,
+    document.body
+  ) : null;
+
+  return <>{modal}{printPortal}</>;
 }
 
 // ---------------------------------------------------------------- Impressão do pedido
