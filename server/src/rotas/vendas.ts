@@ -218,6 +218,83 @@ export async function registrarVendas(app: FastifyInstance) {
     }
   });
 
+  // Fila de entrega: pedidos confirmados/em_preparo com FEFO por produto.
+  app.get('/api/pedidos/fila', { preHandler: exigir('gestor', 'expedicao') }, async () => {
+    const pedidos = await q(
+      `${SQL_PEDIDO}
+       where p.situacao in ('confirmado','em_preparo')
+       group by p.id, c.id
+       order by p.entrega_em, p.id`);
+    if (!pedidos.length) return [];
+
+    // FEFO: para cada produto presente na fila, retorna o melhor slot (mais antigo primeiro)
+    const produtoIds = [...new Set(pedidos.flatMap((p: any) => p.itens.map((i: any) => i.produto_id)))];
+    const slots = produtoIds.length ? await q(
+      `select so.produto_id, so.id as ocup_id, so.quantidade_atual,
+              s.codigo as slot_codigo, z.nome as zona_nome,
+              (so.produzido_em + make_interval(days => so.validade_dias))::date as vence_em,
+              floor(extract(epoch from ((so.produzido_em + make_interval(days => so.validade_dias)) - now())) / 86400)::int as dias_restantes
+       from slot_ocupacao so
+       join freezer_slot s on s.id = so.slot_id
+       join freezer_zona z on z.id = s.zona_id
+       where so.situacao = 'ativo' and so.quantidade_atual > 0
+         and so.produto_id = any($1)
+       order by so.produto_id, so.produzido_em asc`, [produtoIds]) : [];
+
+    // Para cada produto, agrupa os slots em ordem FEFO
+    const fefoMap: Record<number, any[]> = {};
+    for (const s of slots) {
+      if (!fefoMap[s.produto_id]) fefoMap[s.produto_id] = [];
+      fefoMap[s.produto_id].push(s);
+    }
+
+    return pedidos.map((p: any) => ({
+      ...p,
+      itens: p.itens.map((it: any) => ({
+        ...it,
+        fefo: fefoMap[it.produto_id] ?? [],
+        estoque_total: (fefoMap[it.produto_id] ?? []).reduce((s: number, sl: any) => s + sl.quantidade_atual, 0),
+      })),
+    }));
+  });
+
+  // Avança a etapa de preparo do pedido.
+  app.put('/api/pedidos/:id/preparo', { preHandler: exigir('gestor', 'expedicao') }, async (req, reply) => {
+    const id = Number((req.params as Corpo).id);
+    const { etapa } = req.body as Corpo;
+    const etapasValidas = ['separando', 'fritando', 'embalando', 'pronto'];
+    if (!etapasValidas.includes(etapa)) return reply.code(400).send({ erro: 'Etapa inválida.' });
+    return tx(async (c) => {
+      const [pedido] = await q('select * from pedido where id = $1', [id], c);
+      if (!pedido) return reply.code(404).send({ erro: 'Pedido não encontrado.' });
+      if (!['confirmado', 'em_preparo'].includes(pedido.situacao))
+        return reply.code(400).send({ erro: 'Pedido não está em preparo.' });
+      // Ao iniciar separação, avança situacao para em_preparo
+      const novaSituacao = pedido.situacao === 'confirmado' ? 'em_preparo' : pedido.situacao;
+      const [p] = await q(
+        `update pedido set preparo_etapa = $2, situacao = $3 where id = $1 returning *`,
+        [id, etapa, novaSituacao], c);
+      await auditar(c, req.usuario!.id, 'preparo', 'pedido', id, { etapa });
+      return p;
+    });
+  });
+
+  // Marca o pedido como expedido a partir do preparo pronto.
+  app.put('/api/pedidos/:id/expedir', { preHandler: exigir('gestor', 'expedicao') }, async (req, reply) => {
+    const id = Number((req.params as Corpo).id);
+    return tx(async (c) => {
+      const [pedido] = await q('select * from pedido where id = $1', [id], c);
+      if (!pedido) return reply.code(404).send({ erro: 'Pedido não encontrado.' });
+      if (pedido.preparo_etapa !== 'pronto' && pedido.situacao !== 'em_preparo')
+        return reply.code(400).send({ erro: 'Pedido ainda não está pronto para expedição.' });
+      const [p] = await q(
+        `update pedido set situacao = 'expedido', preparo_etapa = null where id = $1 returning *`, [id], c);
+      await auditar(c, req.usuario!.id, 'mudou situação', 'pedido', id, { de: pedido.situacao, para: 'expedido' });
+      notificarCliente('expedido', id);
+      return p;
+    });
+  });
+
   // Pedidos do dia para o mapa de rota — só os que precisam sair.
   app.get('/api/pedidos/mapa', { preHandler: exigir('gestor', 'expedicao') }, async (req) => {
     const data = String((req.query as Corpo).data || new Date().toISOString().slice(0, 10));

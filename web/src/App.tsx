@@ -12,10 +12,11 @@ import { Mapa } from './telas/Mapa';
 import { Pedidos } from './telas/Pedidos';
 import { Config } from './telas/Config';
 import { Producao } from './telas/Producao';
+import { FilaEntrega } from './telas/FilaEntrega';
 import { Freezer } from './telas/Freezer';
 import { CerebroIA } from './telas/CerebroIA';
 
-type Tela = 'hoje' | 'posso' | 'pedido' | 'estoque' | 'compras' | 'cadastros' | 'clientes' | 'pedidos' | 'mapa' | 'config' | 'producao' | 'freezer' | 'cerebro';
+type Tela = 'hoje' | 'posso' | 'pedido' | 'estoque' | 'compras' | 'cadastros' | 'clientes' | 'pedidos' | 'mapa' | 'config' | 'producao' | 'freezer' | 'cerebro' | 'fila';
 
 // Cada perfil vê um menu diferente. Funcionários não veem custos nem configurações.
 const MENU: { id: Tela; rotulo: string; icone: string; perfis: Perfil[] }[] = [
@@ -28,6 +29,7 @@ const MENU: { id: Tela; rotulo: string; icone: string; perfis: Perfil[] }[] = [
   { id: 'clientes', rotulo: 'Clientes', icone: '👥', perfis: ['gestor'] },
   { id: 'pedidos', rotulo: 'Pedidos', icone: '📋', perfis: ['gestor', 'expedicao', 'producao'] },
   { id: 'mapa', rotulo: 'Mapa de rota', icone: '🗺', perfis: ['gestor', 'expedicao'] },
+  { id: 'fila', rotulo: 'Fila de entrega', icone: '🚀', perfis: ['gestor', 'expedicao'] },
   { id: 'producao', rotulo: 'Produção', icone: '🍳', perfis: ['gestor', 'producao'] },
   { id: 'freezer', rotulo: 'Freezer', icone: '❄', perfis: ['gestor', 'producao', 'expedicao'] },
   { id: 'cerebro', rotulo: 'Gerente IA', icone: '🧠', perfis: ['gestor'] },
@@ -38,6 +40,7 @@ const VOZ: [RegExp, Tela][] = [
   [/\b(hoje|in[ií]cio)\b/, 'hoje'], [/\b(posso produzir|produzir|produ[cç][aã]o)\b/, 'posso'], [/\bcalcular pedido/, 'pedido'],
   [/\b(estoque|contagem)\b/, 'estoque'], [/\bcompra/, 'compras'], [/\b(receita|ficha|insumo|produto|salgado)/, 'cadastros'],
   [/\bcliente/, 'clientes'], [/\bpedido/, 'pedidos'], [/\b(mapa|rota|entrega)/, 'mapa'],
+  [/\b(fila|entrega|preparo|separar|fritar)/, 'fila'],
   [/\b(produ[cç][aã]o|lote|batelada)/, 'producao'], [/\bfreezer/, 'freezer'], [/\b(ia|gerente|cerebro)/, 'cerebro'],
   [/\bconfigura/, 'config'],
 ];
@@ -132,6 +135,7 @@ export function App() {
         {atual.id === 'clientes' && <Clientes />}
         {atual.id === 'pedidos' && <Pedidos gestor={usuario.perfil === 'gestor'} />}
         {atual.id === 'mapa' && <Mapa />}
+        {atual.id === 'fila' && <FilaEntrega gestor={usuario.perfil === 'gestor'} />}
         {atual.id === 'producao' && <Producao gestor={usuario.perfil === 'gestor'} />}
         {atual.id === 'freezer' && <Freezer perfil={usuario.perfil} />}
         {atual.id === 'cerebro' && <CerebroIA />}

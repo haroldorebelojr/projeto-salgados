@@ -349,6 +349,30 @@ h2 small { font-size: 1rem; margin-left: .5rem; }
 .stat-caixa > span { display: block; font-size: 1.75rem; font-weight: 700; color: var(--marca); }
 .stat-caixa > small { font-size: .8rem; color: var(--suave); }
 
+/* ---- Fila de entrega ---- */
+.card-preparo { background: var(--cartao); border: 2px solid var(--linha); border-radius: var(--raio); overflow: hidden; }
+.card-frito { border-left: 5px solid #dc2626; }
+.card-congelado { border-left: 5px solid #3b82f6; }
+.card-pronto { border-color: var(--verde); background: var(--verde-f); }
+.preparo-header { padding: 1rem; display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; border-bottom: 1px solid var(--linha); }
+.preparo-itens { padding: .75rem 1rem; display: grid; gap: .5rem; }
+.preparo-item { display: flex; gap: .75rem; align-items: flex-start; padding: .6rem; background: var(--fundo); border-radius: 8px; }
+.item-qty { font-size: 1.5rem; font-weight: 700; color: var(--marca); min-width: 3rem; text-align: center; line-height: 1; }
+.item-qty small { display: block; font-size: .7rem; font-weight: 400; color: var(--suave); }
+.item-info { flex: 1; display: grid; gap: .2rem; }
+.item-info strong { font-size: .95rem; }
+.fefo-slot { font-size: .85rem; color: var(--tinta); display: flex; align-items: center; flex-wrap: wrap; gap: .2rem; }
+.fefo-slot.fefo-urgente { color: var(--amarelo); }
+.preparo-acoes { padding: .75rem 1rem; display: flex; gap: .5rem; border-top: 1px solid var(--linha); }
+.preparo-acoes button { min-height: 56px; font-size: 1rem; }
+.etapas-barra { display: flex; gap: .3rem; flex-wrap: wrap; }
+.etapa-passo { display: flex; flex-direction: column; align-items: center; gap: .1rem; min-width: 60px; }
+.etapa-icone { font-size: 1.1rem; }
+.etapa-rotulo { font-size: .7rem; color: var(--suave); }
+.etapa-passo.atual .etapa-rotulo { color: var(--marca); font-weight: 700; }
+.etapa-passo.feito .etapa-rotulo { color: var(--verde); }
+.etapa-passo.pendente { opacity: .4; }
+
 /* ---- Etiqueta de lote (impressão) ---- */
 .etiqueta-lote { display: none; }
 @media print {
