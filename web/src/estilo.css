@@ -51,13 +51,13 @@ input.curto { width: 6.5rem; text-align: right; }
 .com-unidade { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; color: var(--suave); }
 
 /* Estrutura: menu lateral no computador, barra inferior no celular */
-.app { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
-.menu { background: #1c1917; color: #e7e0d8; border-right: none; padding: .75rem .6rem; display: flex; flex-direction: column; gap: .75rem; position: sticky; top: 0; height: 100vh; width: 210px; flex-shrink: 0; overflow-y: auto; }
-.marca { display: flex; align-items: center; gap: .55rem; font-weight: 800; padding: .4rem .5rem; letter-spacing: -.01em; color: #fff; font-size: 1.05rem; }
-.menu .itens { display: flex; flex-direction: column; gap: 0; flex: 1; overflow-y: auto; }
-.menu-grupo { display: flex; flex-direction: column; gap: .05rem; margin-bottom: .5rem; }
-.menu-grupo-label { font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #78716c; padding: .5rem .6rem .2rem; }
-.menu .itens button { justify-content: flex-start; border: 0; background: transparent; width: 100%; text-align: left; color: #d6cfc8; min-height: 40px; padding: 0 .6rem; border-radius: 8px; font-size: .88rem; gap: .55rem; }
+.app { display: grid; grid-template-columns: 210px 1fr; min-height: 100vh; }
+.menu { background: #1c1917; color: #e7e0d8; padding: .5rem .4rem; display: flex; flex-direction: column; gap: .2rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.marca { display: flex; align-items: center; gap: .5rem; font-weight: 800; padding: .3rem .4rem .4rem; letter-spacing: -.01em; color: #fff; font-size: 1rem; flex-shrink: 0; }
+.menu .itens { display: flex; flex-direction: column; gap: 0; flex: 1; }
+.menu-grupo { display: flex; flex-direction: column; gap: 1px; margin-bottom: .25rem; }
+.menu-grupo-label { font-size: .58rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #78716c; padding: .35rem .5rem .1rem; }
+.menu .itens button { justify-content: flex-start; border: 0; background: transparent; width: 100%; text-align: left; color: #d6cfc8; min-height: 34px; padding: 0 .5rem; border-radius: 7px; font-size: .84rem; gap: .45rem; }
 .menu .itens button:hover { background: #292524; color: #fff; }
 .menu .itens button.ativo { background: var(--marca); color: #fff; font-weight: 600; }
 .icone { width: 1.3rem; text-align: center; font-size: 1rem; }
@@ -150,7 +150,6 @@ tr.inativo td { color: #a39686; }
 button:active:not(:disabled), .botao:active { transform: scale(.98); }
 button.marcado { background: var(--marca-clara); border-color: var(--marca); color: var(--marca-forte); font-weight: 600; }
 button.grande { min-height: 64px; font-size: 1.1rem; flex: 1; }
-.menu .itens button { min-height: 56px; font-size: 1rem; }
 .abas button { min-height: 56px; padding: 0 1.2rem; }
 .teclado button { min-height: 72px; font-size: 1.5rem; }
 th, td { padding: .85rem .9rem; }
@@ -209,8 +208,8 @@ html.cozinha body { color: #1c130e; }
 html.cozinha small { color: #4a3d33; }
 html.cozinha button, html.cozinha .botao, html.cozinha input, html.cozinha select { min-height: 68px; }
 html.cozinha .barra { gap: 1rem; }
-html.cozinha .menu .itens { gap: .5rem; }
-html.cozinha .menu .itens button { min-height: 72px; }
+html.cozinha .menu .itens { gap: 2px; }
+html.cozinha .menu .itens button { min-height: 48px; font-size: .9rem; }
 html.cozinha .abas button { min-height: 72px; }
 html.cozinha .grade-obj { gap: 1.2rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 html.cozinha .grade-obj.largo { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
@@ -223,7 +222,7 @@ html.cozinha .linha-item { gap: .9rem; margin-bottom: .3rem; }
 html.cozinha .voz-botao { width: 100px; height: 100px; }
 html.cozinha .modal { width: min(680px, 100%); }
 html.cozinha .selo { font-size: .85rem; padding: .2rem .7rem; }
-@media (max-width: 820px) { html.cozinha .menu .itens button { min-height: 72px; min-width: 96px; } html.cozinha .app { padding-bottom: 104px; } }
+@media (max-width: 820px) { html.cozinha .menu .itens button { min-height: 68px; min-width: 88px; } html.cozinha .app { padding-bottom: 104px; } }
 
 /* ---- Lista de compras em papel e mensagem de WhatsApp ---- */
 .folha { background: #fff; border: 1px solid var(--linha); border-radius: 10px; padding: 1.2rem; color: #000; }
