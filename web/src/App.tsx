@@ -18,23 +18,41 @@ import { CerebroIA } from './telas/CerebroIA';
 
 type Tela = 'hoje' | 'posso' | 'pedido' | 'estoque' | 'compras' | 'cadastros' | 'clientes' | 'pedidos' | 'mapa' | 'config' | 'producao' | 'freezer' | 'cerebro' | 'fila';
 
-// Cada perfil vê um menu diferente. Funcionários não veem custos nem configurações.
+// Catálogo de todas as telas.
 const MENU: { id: Tela; rotulo: string; icone: string; perfis: Perfil[] }[] = [
-  { id: 'hoje', rotulo: 'Hoje', icone: '☀', perfis: ['gestor', 'producao', 'expedicao'] },
-  { id: 'posso', rotulo: 'Posso produzir', icone: '✓', perfis: ['gestor', 'producao'] },
-  { id: 'pedido', rotulo: 'Calcular pedido', icone: '∑', perfis: ['gestor'] },
-  { id: 'estoque', rotulo: 'Estoque', icone: '▦', perfis: ['gestor', 'producao', 'expedicao'] },
-  { id: 'compras', rotulo: 'Compras', icone: '🛒', perfis: ['gestor', 'producao'] },
-  { id: 'cadastros', rotulo: 'Receitas e fichas', icone: '☰', perfis: ['gestor', 'producao'] },
-  { id: 'clientes', rotulo: 'Clientes', icone: '👥', perfis: ['gestor'] },
-  { id: 'pedidos', rotulo: 'Pedidos', icone: '📋', perfis: ['gestor', 'expedicao', 'producao'] },
-  { id: 'mapa', rotulo: 'Mapa de rota', icone: '🗺', perfis: ['gestor', 'expedicao'] },
-  { id: 'fila', rotulo: 'Fila de entrega', icone: '🚀', perfis: ['gestor', 'expedicao'] },
-  { id: 'producao', rotulo: 'Produção', icone: '🍳', perfis: ['gestor', 'producao'] },
-  { id: 'freezer', rotulo: 'Freezer', icone: '❄', perfis: ['gestor', 'producao', 'expedicao'] },
-  { id: 'cerebro', rotulo: 'Gerente IA', icone: '🧠', perfis: ['gestor'] },
-  { id: 'config', rotulo: 'Configurações', icone: '⚙', perfis: ['gestor'] },
+  { id: 'hoje',      rotulo: 'Hoje',            icone: '☀',  perfis: ['gestor', 'producao', 'expedicao'] },
+  { id: 'fila',      rotulo: 'Fila de entrega', icone: '🚀', perfis: ['gestor', 'expedicao'] },
+  { id: 'pedidos',   rotulo: 'Pedidos',          icone: '📋', perfis: ['gestor', 'expedicao', 'producao'] },
+  { id: 'mapa',      rotulo: 'Mapa de rota',     icone: '🗺', perfis: ['gestor', 'expedicao'] },
+  { id: 'producao',  rotulo: 'Produção',          icone: '🍳', perfis: ['gestor', 'producao'] },
+  { id: 'freezer',   rotulo: 'Freezer',           icone: '❄',  perfis: ['gestor', 'producao', 'expedicao'] },
+  { id: 'posso',     rotulo: 'Posso produzir',   icone: '✓',  perfis: ['gestor', 'producao'] },
+  { id: 'estoque',   rotulo: 'Estoque',           icone: '▦',  perfis: ['gestor', 'producao', 'expedicao'] },
+  { id: 'compras',   rotulo: 'Compras',           icone: '🛒', perfis: ['gestor', 'producao'] },
+  { id: 'clientes',  rotulo: 'Clientes',          icone: '👥', perfis: ['gestor'] },
+  { id: 'pedido',    rotulo: 'Calcular pedido',   icone: '∑',  perfis: ['gestor'] },
+  { id: 'cerebro',   rotulo: 'Gerente IA',        icone: '🧠', perfis: ['gestor'] },
+  { id: 'cadastros', rotulo: 'Receitas e fichas', icone: '☰',  perfis: ['gestor', 'producao'] },
+  { id: 'config',    rotulo: 'Configurações',     icone: '⚙',  perfis: ['gestor'] },
 ];
+
+// Grupos por perfil — organiza o menu lateral com seções.
+const GRUPOS: Record<Perfil, { rotulo: string; itens: Tela[] }[]> = {
+  gestor: [
+    { rotulo: 'Dia a dia', itens: ['hoje', 'fila', 'pedidos', 'mapa'] },
+    { rotulo: 'Cozinha',   itens: ['producao', 'freezer', 'posso', 'estoque', 'compras'] },
+    { rotulo: 'Vendas',    itens: ['clientes', 'pedido'] },
+    { rotulo: 'Gestão',    itens: ['cerebro', 'cadastros', 'config'] },
+  ],
+  producao: [
+    { rotulo: 'Operação',  itens: ['hoje', 'producao', 'freezer'] },
+    { rotulo: 'Suporte',   itens: ['posso', 'estoque', 'compras', 'cadastros', 'pedidos'] },
+  ],
+  expedicao: [
+    { rotulo: 'Operação',  itens: ['hoje', 'fila', 'pedidos', 'mapa'] },
+    { rotulo: 'Suporte',   itens: ['freezer', 'estoque'] },
+  ],
+};
 // Palavras que levam a cada tela no comando de voz ("estoque", "ir para compras"...).
 const VOZ: [RegExp, Tela][] = [
   [/\b(hoje|in[ií]cio)\b/, 'hoje'], [/\b(posso produzir|produzir|produ[cç][aã]o)\b/, 'posso'], [/\bcalcular pedido/, 'pedido'],
@@ -97,22 +115,34 @@ export function App() {
   const menu = MENU.filter((m) => m.perfis.includes(usuario.perfil));
   const atual = menu.find((m) => m.id === tela) ?? menu[0];
   const sair = () => api('/auth/sair', {}).finally(() => setUsuario(null));
+  const grupos = GRUPOS[usuario.perfil];
 
   return (
     <div className="app">
       <nav className="menu" aria-label="Menu principal">
-        <div className="marca"><img src={icone} alt="" width="28" height="28" /> Fábrica de Salgados</div>
+        <div className="marca"><img src={icone} alt="" width="28" height="28" /><span>Grão Pará</span></div>
         <div className="itens">
-          {menu.map((m) => (
-            <button key={m.id} className={atual.id === m.id ? 'ativo' : ''} onClick={() => setTela(m.id)}>
-              <span className="icone" aria-hidden="true">{m.icone}</span><span>{m.rotulo}</span>
-            </button>
-          ))}
+          {grupos.map((grupo) => {
+            const itensGrupo = grupo.itens
+              .map((id) => menu.find((m) => m.id === id))
+              .filter(Boolean) as typeof menu;
+            if (!itensGrupo.length) return null;
+            return (
+              <div key={grupo.rotulo} className="menu-grupo">
+                <span className="menu-grupo-label">{grupo.rotulo}</span>
+                {itensGrupo.map((m) => (
+                  <button key={m.id} className={atual.id === m.id ? 'ativo' : ''} onClick={() => setTela(m.id)}>
+                    <span className="icone" aria-hidden="true">{m.icone}</span><span>{m.rotulo}</span>
+                  </button>
+                ))}
+              </div>
+            );
+          })}
         </div>
         <div className="quem">
           <strong>{usuario.nome}</strong><small>{NOME_PERFIL[usuario.perfil]}</small>
           <button className="fantasma" onClick={() => { setCozinha(!cozinhaLigada); guardar('modo-cozinha', cozinhaLigada ? '0' : '1'); }} aria-pressed={cozinhaLigada}>
-            Modo cozinha: {cozinhaLigada ? 'ligado' : 'desligado'}</button>
+            {cozinhaLigada ? '🍳 Cozinha: ligado' : '🍳 Modo cozinha'}</button>
           <button className="fantasma" onClick={sair}>Sair</button>
         </div>
       </nav>
