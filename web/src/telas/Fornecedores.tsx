@@ -3,7 +3,7 @@ import { api, Busca, Campo, type CampoDef, contem, Erro, limpar, Modal, Objeto, 
 
 const CAMPOS: CampoDef[] = [
   { chave: 'nome', rotulo: 'Nome', obrigatorio: true },
-  { chave: 'whatsapp', rotulo: 'WhatsApp para receber pedidos', ajuda: 'DDD + número. É para este celular que o pedido de compra é enviado.' },
+  { chave: 'whatsapp', rotulo: 'WhatsApp para receber pedidos', tipo: 'telefone', ajuda: 'É para este celular que o pedido de compra é enviado.' },
   { chave: 'contato', rotulo: 'Outros contatos (nome do vendedor, telefone fixo)' },
   { chave: 'prazo_entrega_dias', rotulo: 'Prazo de entrega (dias)', tipo: 'numero' },
 ];

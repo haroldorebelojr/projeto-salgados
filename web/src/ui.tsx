@@ -215,11 +215,20 @@ export function Passo({ valor, onMudar, passo = 1, rotulo }: { valor: number | s
 
 export interface CampoDef {
   chave: string; rotulo: string;
-  tipo?: 'texto' | 'numero' | 'quantidade' | 'select' | 'sim-nao' | 'senha' | 'foto';
+  tipo?: 'texto' | 'numero' | 'quantidade' | 'select' | 'sim-nao' | 'senha' | 'foto' | 'telefone';
   opcoes?: [string | number, string][];
   obrigatorio?: boolean; ajuda?: string;
   /** Campo que só aparece ao criar (ex.: quantidade inicial). */
   soNovo?: boolean;
+}
+
+/** Aplica máscara de telefone brasileiro: (XX) XXXXX-XXXX ou (XX) XXXX-XXXX. */
+export function mascaraTelefone(v: string): string {
+  const d = v.replace(/\D/g, '').slice(0, 11);
+  if (d.length <= 2) return d.length ? `(${d}` : '';
+  if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
+  if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
+  return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
 }
 
 /** Reduz a foto no próprio aparelho (lado maior de 640 px, JPEG) antes de enviar: cerca de 50 a 100 KB. */
@@ -272,6 +281,13 @@ export function Campo({ def, valor, onMudar, unidadeBase, fotoAtual }: { def: Ca
       <select id={id} value={valor ? '1' : '0'} onChange={(e) => onMudar(e.target.value === '1')}>
         <option value="1">Sim</option><option value="0">Não</option>
       </select>
+    );
+  } else if (def.tipo === 'telefone') {
+    entrada = (
+      <input id={id} value={valor ?? ''} required={def.obrigatorio}
+        type="tel" inputMode="numeric" autoComplete="tel"
+        placeholder="(99) 99999-9999"
+        onChange={(e) => onMudar(mascaraTelefone(e.target.value))} />
     );
   } else {
     entrada = (
