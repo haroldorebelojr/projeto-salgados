@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Fornecedores } from './Fornecedores';
 import { MaterialForm } from './MaterialForm';
 import { Abas, api, brl, Busca, Cadastro, Campo, type CampoDef, Erro, limpar, Modal, Objeto, contem, qtd, qtdEm, Quantidade, Selo, useDados, Vazio } from '../ui';
@@ -139,6 +139,8 @@ const CAMPOS_PRODUTO: CampoDef[] = [
   { chave: 'validade_dias', rotulo: 'Validade congelado (dias)', tipo: 'numero' },
   { chave: 'ordem_recheio', rotulo: 'Ordem na fila (1 = recheio mais suave)', tipo: 'numero' },
   { chave: 'alergenico', rotulo: 'Bloco de alergênicos (crustáceos, peixes)', tipo: 'sim-nao' },
+  { chave: 'descricao', rotulo: 'Descrição para o cliente', ajuda: 'Texto curto que aparece no cartão enviado ao cliente. Ex.: "Recheio cremoso de frango desfiado."' },
+  { chave: 'foto', rotulo: 'Foto do produto', tipo: 'foto' },
   { chave: 'ativo', rotulo: 'À venda', tipo: 'sim-nao' },
 ];
 
@@ -147,38 +149,97 @@ function Produtos({ gestor }: { gestor: boolean }) {
   const [aberto, setAberto] = useState<any>(null);
   const [inativos, setInativos] = useState(false);
   const [filtro, setFiltro] = useState('');
-  // Quem pesquisa quer achar o produto mesmo que ele não esteja à venda.
+  const [selecionados, setSelecionados] = useState<number[]>([]);
+  const [modoCozinha, setModoCozinha] = useState(false);
+  const areaImpressao = useRef<HTMLDivElement>(null);
+
   const linhas = (dados ?? []).filter((p) => (filtro.trim()
     ? contem(`${p.nome} ${p.tamanho} ${p.formato} ${p.categoria === 'nobre' ? 'nobre' : 'padrão'} ${p.codigo}`, filtro)
     : inativos || p.ativo));
 
+  function alternarSelecao(id: number) {
+    setSelecionados((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]);
+  }
+
+  function imprimir(cozinha: boolean) {
+    setModoCozinha(cozinha);
+    setTimeout(() => window.print(), 100);
+  }
+
+  const paraPrint = dados?.filter((p) => selecionados.includes(p.id)) ?? [];
+
   return (
     <>
       <div className="barra">
-        {gestor && <button className="primario" onClick={() => setAberto({ categoria: 'padrao', tamanho: 'M', peso_g: 20, bico: 2, validade_dias: 90, ordem_recheio: 5, alergenico: false, ativo: true })}>+ Produto</button>}
+        {gestor && <button className="primario" onClick={() => setAberto({ categoria: 'padrao', tamanho: 'M', peso_g: 20, bico: 2, validade_dias: 90, ordem_recheio: 5, alergenico: false, descricao: '', ativo: true })}>+ Produto</button>}
         <Busca valor={filtro} onMudar={setFiltro} dica="Pesquisar salgado" />
         <label className="caixa"><input type="checkbox" checked={inativos} onChange={(e) => setInativos(e.target.checked)} /> Mostrar os que não estão à venda</label>
       </div>
-      {gestor && <p className="explica">Custo do cento = matéria-prima (ficha × último preço) + perda prevista + custos fixos e mão de obra rateados pelo peso. Preço mínimo = custo ÷ (1 − taxas − margem), com os números de Configurações.</p>}
+      {selecionados.length > 0 && (
+        <div className="barra">
+          <span className="suave">{selecionados.length} selecionado{selecionados.length > 1 ? 's' : ''}</span>
+          <button className="fantasma" onClick={() => imprimir(true)}>🖨 Imprimir — Cozinha</button>
+          <button className="fantasma" onClick={() => imprimir(false)}>🖨 Imprimir — Cliente</button>
+          <button className="fantasma" onClick={() => setSelecionados([])}>Limpar seleção</button>
+        </div>
+      )}
+      {gestor && <p className="explica">Custo do cento = matéria-prima (ficha × último preço) + perda prevista + custos fixos e mão de obra rateados pelo peso. Preço mínimo = custo ÷ (1 − taxas − margem), com os números de Configurações. Toque em um produto para editar; marque a caixa para imprimir em lote.</p>}
       {gestor && dados?.some((p) => p.sem_indiretos) && <p className="aviso demo">O preço mínimo ainda cobre só a matéria-prima. Lance energia, internet, aluguel e salários em Configurações → Custos do mês e a produção prevista em Parâmetros para ele cobrir tudo.</p>}
       <Erro msg={erro} />
       {dados && !linhas.length && <Vazio>Nenhum salgado encontrado{filtro.trim() ? ` para "${filtro.trim()}"` : ''}.</Vazio>}
       <div className="grade-obj">{linhas.map((p) => (
-        <Objeto key={p.id} titulo={`${p.nome} ${p.tamanho}`} sub={`${p.formato} · ${qtd(p.peso_g, 'g')}`} inativo={!p.ativo} onClick={() => setAberto(p)}>
-          <span className="selos">
-            {p.categoria === 'nobre' && <Selo cor="cinza">Nobre</Selo>} {p.alergenico && <Selo cor="amarelo">alergênico</Selo>}
-            {p.ficha ? <Selo cor="verde">ficha v{p.ficha.versao} · {p.ficha.unidades_por_batelada} por batelada</Selo> : <Selo cor="amarelo">sem ficha</Selo>}
-          </span>
-          {gestor && p.ficha && (p.sem_preco?.length
-            ? <Selo cor="amarelo">custo incompleto</Selo>
-            : <>
-              <span className="obj-numero">{brl(p.custo_total_cento)} <small>o cento</small> {p.preco_estimado?.length > 0 && <Selo cor="amarelo">estimado</Selo>}</span>
-              <small>preço mínimo {brl(p.preco_minimo_cento_direto)} direto · {brl(p.preco_minimo_cento_ifood)} iFood</small>
-            </>)}
-        </Objeto>
+        <div key={p.id} style={{ position: 'relative' }}>
+          <label className="caixa" style={{ position: 'absolute', top: 8, left: 8, zIndex: 1 }}>
+            <input type="checkbox" checked={selecionados.includes(p.id)} onChange={() => alternarSelecao(p.id)} />
+          </label>
+          <Objeto titulo={`${p.nome} ${p.tamanho}`} sub={`${p.formato} · ${qtd(p.peso_g, 'g')}`}
+            foto={p.foto_v ? `/api/produtos/${p.id}/foto?v=${p.foto_v}` : null}
+            inativo={!p.ativo} onClick={() => setAberto(p)}>
+            <span className="selos">
+              {p.categoria === 'nobre' && <Selo cor="cinza">Nobre</Selo>} {p.alergenico && <Selo cor="amarelo">alergênico</Selo>}
+              {p.ficha ? <Selo cor="verde">ficha v{p.ficha.versao} · {p.ficha.unidades_por_batelada} por batelada</Selo> : <Selo cor="amarelo">sem ficha</Selo>}
+            </span>
+            {gestor && p.ficha && (p.sem_preco?.length
+              ? <Selo cor="amarelo">custo incompleto</Selo>
+              : <>
+                <span className="obj-numero">{brl(p.custo_total_cento)} <small>o cento</small> {p.preco_estimado?.length > 0 && <Selo cor="amarelo">estimado</Selo>}</span>
+                <small>preço mínimo {brl(p.preco_minimo_cento_direto)} direto · {brl(p.preco_minimo_cento_ifood)} iFood</small>
+              </>)}
+          </Objeto>
+        </div>
       ))}</div>
       {aberto && <ProdutoFicha produto={aberto} gestor={gestor} onFechar={() => setAberto(null)} onSalvar={() => { setAberto(null); recarregar(); }} />}
+
+      {/* Área oculta que aparece só na impressão */}
+      <div ref={areaImpressao} className="so-impressao">
+        {paraPrint.map((p) => <CartaoPrint key={p.id} produto={p} cozinha={modoCozinha} />)}
+      </div>
     </>
+  );
+}
+
+/** Cartão de impressão de um produto — modo cozinha (ficha completa) ou cliente (foto + descrição). */
+function CartaoPrint({ produto: p, cozinha }: { produto: any; cozinha: boolean }) {
+  return (
+    <div className="cartao-print">
+      {p.foto_v && <img src={`/api/produtos/${p.id}/foto?v=${p.foto_v}`} alt={p.nome} className="print-foto" />}
+      <div className="print-corpo">
+        <h2>{p.nome} {p.tamanho}</h2>
+        {!cozinha && p.descricao && <p>{p.descricao}</p>}
+        {!cozinha && <p><small>{p.categoria === 'nobre' ? 'Linha Nobre' : 'Linha Padrão'}{p.alergenico ? ' · Contém alergênicos (crustáceos)' : ''} · Validade: {p.validade_dias} dias congelado</small></p>}
+        {cozinha && p.ficha && (
+          <>
+            <p><strong>Ficha técnica v{p.ficha.versao}</strong> · {p.ficha.unidades_por_batelada} unidades por batelada · perda {p.ficha.perda_prevista_pct}%</p>
+            <ul>
+              {(p.ficha.itens as any[]).map((i: any, k: number) => (
+                <li key={k}>{i.nome ?? `Receita: ${i.nome}`} — {qtdEm(i.quantidade_por_unidade, i.unidade ?? 'g', i.unidade_exibicao)} por unidade</li>
+              ))}
+            </ul>
+            {p.ficha.observacao && <p><em>{p.ficha.observacao}</em></p>}
+          </>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -280,8 +341,16 @@ function ProdutoFicha({ produto, gestor, onFechar, onSalvar }: { produto: any; g
           <p><small>Versões guardadas: {versoes.map((v) => `v${v.versao} (${new Date(v.criado_em).toLocaleDateString('pt-BR')}${v.vigente ? ', vigente' : ''})`).join(' · ')}</small></p>
         )}
         <Erro msg={erro} />
-        <footer><button type="submit" className="primario">Salvar</button></footer>
+        <footer>
+          <button type="button" className="fantasma" onClick={() => window.print()}>🖨 Imprimir ficha</button>
+          <button type="submit" className="primario">Salvar</button>
+        </footer>
       </form>
+      {/* Área de impressão individual: só mostra ao imprimir */}
+      <div className="so-impressao">
+        <CartaoPrint produto={{ ...p, ficha: produto.ficha, foto_v: produto.foto_v }} cozinha />
+        <CartaoPrint produto={{ ...p, ficha: produto.ficha, foto_v: produto.foto_v }} cozinha={false} />
+      </div>
     </Modal>
   );
 }

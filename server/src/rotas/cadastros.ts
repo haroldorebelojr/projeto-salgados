@@ -280,13 +280,28 @@ export async function registrarCadastros(app: FastifyInstance) {
 
   // ---------- Produtos e fichas técnicas ----------
   crud(app, 'produtos', 'produto', ['nome', 'categoria', 'tamanho', 'peso_g', 'formato', 'bico', 'validade_dias',
-    'alergenico', 'ordem_recheio', 'codigo', 'ativo']);
+    'alergenico', 'ordem_recheio', 'codigo', 'descricao', 'ativo'], {
+    depois: async (id, corpo, ctx) => {
+      if (corpo.foto === undefined) return;
+      if (!corpo.foto) { await q('delete from produto_foto where produto_id = $1', [id], ctx.cx); return; }
+      const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(corpo.foto));
+      if (!m) throw Object.assign(new Error('A foto precisa ser uma imagem JPG, PNG ou WebP.'), { statusCode: 400 });
+      const dados = Buffer.from(m[2], 'base64');
+      if (dados.length > 500_000) throw Object.assign(new Error('Foto grande demais. Tire outra ou escolha uma menor.'), { statusCode: 400 });
+      await q(
+        `insert into produto_foto (produto_id, tipo, dados) values ($1,$2,$3)
+         on conflict (produto_id) do update set tipo = excluded.tipo, dados = excluded.dados, atualizada_em = now()`,
+        [id, m[1], dados], ctx.cx);
+    },
+  });
 
   app.get('/api/produtos', { preHandler: exigir() }, async (req) => {
     const [base, par, produtos] = await Promise.all([
       carregarBase(), parametros(),
-      q(`select * from produto order by ativo desc, categoria desc, nome,
-         case tamanho when 'P' then 1 when 'M' then 2 else 3 end`),
+      q(`select p.*,
+         (select extract(epoch from ft.atualizada_em)::bigint from produto_foto ft where ft.produto_id = p.id) as foto_v
+       from produto p order by p.ativo desc, p.categoria desc, p.nome,
+         case p.tamanho when 'P' then 1 when 'M' then 2 else 3 end`),
     ]);
     const gestor = ehGestor(req);
     const margem = fracao(par, 'margem_desejada_pct');

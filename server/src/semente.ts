@@ -17,6 +17,7 @@ const PARAMETROS: [string, string, string][] = [
   ['custo_fritura_cento', '0', 'Custo de fritar um cento, em R$ (óleo e gás), para o pedido entregue frito — preencher'],
   ['producao_prevista_kg_mes', '0', 'Produção prevista no mês, em kg de salgado (500 centos de 20 g = 1.000 kg) — preencher'],
   ['n8n_webhook_url', '', 'Endereço do webhook do n8n que envia as listas de compras por WhatsApp'],
+  ['n8n_webhook_pedidos', '', 'Endereço do webhook do n8n que notifica o cliente quando o pedido é confirmado ou expedido'],
   ['n8n_token', '', 'Senha combinada com o n8n (vai no cabeçalho X-Salgados-Token)'],
   ['whatsapp_equipe_compras', '', 'Celulares da equipe que recebem as listas de compras: DDD + número, separados por vírgula'],
 ];

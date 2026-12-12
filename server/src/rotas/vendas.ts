@@ -1,0 +1,231 @@
+import type { FastifyInstance } from 'fastify';
+import { ehGestor, exigir } from '../auth.js';
+import { auditar, pool, q, tx } from '../db.js';
+import { parametros } from '../base.js';
+
+type Corpo = Record<string, any>;
+const erro400 = (msg: string) => Object.assign(new Error(msg), { statusCode: 400 });
+
+const SITUACOES = ['aguardando_pagamento', 'confirmado', 'em_preparo', 'expedido', 'cancelado'];
+
+// Envia notificação WhatsApp ao cliente via n8n (não bloqueia se falhar).
+async function notificarCliente(tipo: 'confirmado' | 'expedido', pedidoId: number, cx = pool) {
+  try {
+    const par = await parametros(cx);
+    const webhook = par.n8n_webhook_pedidos;
+    if (!webhook) return;
+    const [p] = await q(
+      'select p.*, c.nome as cliente_nome, c.whatsapp as cliente_whatsapp from pedido p left join cliente c on c.id = p.cliente_id where p.id = $1',
+      [pedidoId], cx);
+    if (!p?.cliente_whatsapp) return;
+    const data = new Date(p.entrega_em).toLocaleDateString('pt-BR');
+    const mensagem = tipo === 'confirmado'
+      ? `Olá ${p.cliente_nome}! Seu pedido está confirmado para entrega em ${data}. Valor: R$ ${Number(p.valor_total).toFixed(2).replace('.', ',')}. Aguardamos você! 😊`
+      : `Olá ${p.cliente_nome}! Seu pedido saiu para entrega. Em breve chega até você. Bom proveito! 🥟`;
+    await fetch(webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Salgados-Token': par.n8n_token ?? '' },
+      body: JSON.stringify({ tipo, pedido_id: pedidoId, celular: p.cliente_whatsapp, mensagem }),
+    });
+  } catch { /* falha no n8n não impede a operação */ }
+}
+
+const SQL_PEDIDO = `
+  select p.*,
+         c.nome as cliente_nome, c.whatsapp as cliente_whatsapp, c.endereco as cliente_endereco,
+         coalesce(json_agg(json_build_object(
+           'id', pi.id, 'produto_id', pi.produto_id, 'produto_nome', pr.nome,
+           'produto_tamanho', pr.tamanho, 'quantidade', pi.quantidade,
+           'preco_unitario', pi.preco_unitario
+         ) order by pi.id) filter (where pi.id is not null), '[]') as itens
+  from pedido p
+  left join cliente c on c.id = p.cliente_id
+  left join pedido_item pi on pi.pedido_id = p.id
+  left join produto pr on pr.id = pi.produto_id`;
+
+export async function registrarVendas(app: FastifyInstance) {
+
+  // ---------------------------------------------------------------- Clientes
+
+  app.get('/api/clientes', { preHandler: exigir('gestor', 'expedicao') }, async () =>
+    q('select * from cliente order by nome'));
+
+  app.post('/api/clientes', { preHandler: exigir('gestor') }, async (req) => {
+    const b = req.body as Corpo;
+    if (!String(b.nome ?? '').trim()) throw erro400('Informe o nome do cliente.');
+    const [c] = await q(
+      `insert into cliente (nome, whatsapp, endereco, email, cpf_cnpj, origem)
+       values ($1,$2,$3,$4,$5,$6) returning *`,
+      [String(b.nome).trim(), b.whatsapp ?? '', b.endereco ?? '', b.email ?? '', b.cpf_cnpj ?? '', b.origem ?? '']);
+    await auditar(pool, req.usuario!.id, 'criou', 'cliente', c.id, c);
+    return c;
+  });
+
+  app.put('/api/clientes/:id', { preHandler: exigir('gestor') }, async (req, reply) => {
+    const id = Number((req.params as Corpo).id);
+    const b = req.body as Corpo;
+    const campos: Corpo = {};
+    for (const k of ['nome', 'whatsapp', 'endereco', 'email', 'cpf_cnpj', 'origem']) {
+      if (b[k] !== undefined) campos[k] = k === 'nome' ? String(b[k]).trim() : b[k];
+    }
+    const cols = Object.keys(campos);
+    if (!cols.length) return reply.code(400).send({ erro: 'Nenhum campo para alterar.' });
+    const [c] = await q(
+      `update cliente set ${cols.map((k, i) => `${k} = $${i + 2}`).join(', ')} where id = $1 returning *`,
+      [id, ...Object.values(campos)]);
+    if (!c) return reply.code(404).send({ erro: 'Cliente não encontrado.' });
+    await auditar(pool, req.usuario!.id, 'alterou', 'cliente', id, campos);
+    return c;
+  });
+
+  // ---------------------------------------------------------------- Pedidos
+
+  // Lista com filtros opcionais: data (ISO date) e situacao.
+  app.get('/api/pedidos', { preHandler: exigir('gestor', 'expedicao', 'producao') }, async (req) => {
+    const qs = req.query as Corpo;
+    const rows = await q(
+      `${SQL_PEDIDO}
+       where ($1::date is null or p.entrega_em::date = $1::date)
+         and ($2::text is null or p.situacao = $2)
+       group by p.id, c.id
+       order by p.entrega_em, p.id`,
+      [qs.data || null, qs.situacao || null]);
+    if (ehGestor(req)) return rows;
+    return rows.map(({ valor_total, sinal, sinal_forma, sinal_pago_em, taxa_entrega, ...r }: any) => r);
+  });
+
+  app.get('/api/pedidos/:id', { preHandler: exigir('gestor', 'expedicao', 'producao') }, async (req, reply) => {
+    const id = Number((req.params as Corpo).id);
+    const [p] = await q(`${SQL_PEDIDO} where p.id = $1 group by p.id, c.id`, [id]);
+    if (!p) return reply.code(404).send({ erro: 'Pedido não encontrado.' });
+    if (!ehGestor(req)) {
+      const { valor_total, sinal, sinal_forma, sinal_pago_em, taxa_entrega, ...pub } = p;
+      return pub;
+    }
+    return p;
+  });
+
+  app.post('/api/pedidos', { preHandler: exigir('gestor', 'expedicao') }, async (req) => {
+    const b = req.body as Corpo;
+    const itens: { produto_id: number; quantidade: number; preco_unitario: number }[] = b.itens ?? [];
+    if (!itens.length) throw erro400('O pedido precisa de pelo menos um produto.');
+    if (!b.entrega_em) throw erro400('Informe a data de entrega.');
+    if (!['congelado', 'frito'].includes(b.forma)) throw erro400('Informe se o pedido é congelado ou frito.');
+    return tx(async (c) => {
+      const valorTotal = itens.reduce((s, i) => s + i.quantidade * i.preco_unitario, 0);
+      const taxaEntrega = Number(b.taxa_entrega) || 0;
+      const sinal = b.sinal != null ? Number(b.sinal) : Math.round((valorTotal + taxaEntrega) * 0.5 * 100) / 100;
+      const { rows: [p] } = await c.query(
+        `insert into pedido (cliente_id, canal, entrega_em, forma, pagamento, observacao,
+                             valor_total, taxa_entrega, sinal, criado_por)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *`,
+        [b.cliente_id ?? null, b.canal ?? 'direto', b.entrega_em, b.forma,
+         b.pagamento ?? '', b.observacao ?? '', valorTotal, taxaEntrega, sinal, req.usuario!.id]);
+      for (const it of itens) {
+        await c.query(
+          'insert into pedido_item (pedido_id, produto_id, quantidade, preco_unitario) values ($1,$2,$3,$4)',
+          [p.id, it.produto_id, it.quantidade, it.preco_unitario]);
+      }
+      await auditar(c, req.usuario!.id, 'criou', 'pedido', p.id, { ...b, itens: itens.length });
+      return p;
+    });
+  });
+
+  app.put('/api/pedidos/:id', { preHandler: exigir('gestor') }, async (req, reply) => {
+    const id = Number((req.params as Corpo).id);
+    const b = req.body as Corpo;
+    const campos: Corpo = {};
+    for (const k of ['canal', 'entrega_em', 'forma', 'pagamento', 'observacao', 'taxa_entrega']) {
+      if (b[k] !== undefined) campos[k] = b[k];
+    }
+    if (!Object.keys(campos).length) return reply.code(400).send({ erro: 'Nenhum campo para alterar.' });
+    const cols = Object.keys(campos);
+    const [p] = await q(
+      `update pedido set ${cols.map((k, i) => `${k} = $${i + 2}`).join(', ')} where id = $1 returning *`,
+      [id, ...Object.values(campos)]);
+    if (!p) return reply.code(404).send({ erro: 'Pedido não encontrado.' });
+    await auditar(pool, req.usuario!.id, 'alterou', 'pedido', id, campos);
+    return p;
+  });
+
+  // Avança ou cancela o pedido.
+  app.put('/api/pedidos/:id/situacao', { preHandler: exigir('gestor', 'expedicao') }, async (req, reply) => {
+    const id = Number((req.params as Corpo).id);
+    const { situacao } = req.body as Corpo;
+    if (!SITUACOES.includes(situacao)) return reply.code(400).send({ erro: 'Situação inválida.' });
+    return tx(async (c) => {
+      const [pedido] = await q('select * from pedido where id = $1', [id], c);
+      if (!pedido) return reply.code(404).send({ erro: 'Pedido não encontrado.' });
+      const { rows: [p] } = await c.query('update pedido set situacao = $2 where id = $1 returning *', [id, situacao]);
+      await auditar(c, req.usuario!.id, 'mudou situação', 'pedido', id, { de: pedido.situacao, para: situacao });
+      if (situacao === 'confirmado' || situacao === 'expedido') notificarCliente(situacao, id);
+      return p;
+    });
+  });
+
+  // Registra o pagamento do sinal; se estava aguardando, confirma o pedido.
+  app.post('/api/pedidos/:id/sinal', { preHandler: exigir('gestor') }, async (req, reply) => {
+    const id = Number((req.params as Corpo).id);
+    const { forma } = req.body as Corpo;
+    if (!['pix', 'cartao'].includes(String(forma))) return reply.code(400).send({ erro: 'Use pix ou cartao.' });
+    return tx(async (c) => {
+      const [pedido] = await q('select * from pedido where id = $1', [id], c);
+      if (!pedido) return reply.code(404).send({ erro: 'Pedido não encontrado.' });
+      const { rows: [p] } = await c.query(
+        `update pedido set sinal_forma = $2, sinal_pago_em = now(),
+                           situacao = case when situacao = 'aguardando_pagamento' then 'confirmado' else situacao end
+         where id = $1 returning *`, [id, forma]);
+      await auditar(c, req.usuario!.id, 'sinal pago', 'pedido', id, { forma });
+      if (pedido.situacao === 'aguardando_pagamento') notificarCliente('confirmado', id);
+      return p;
+    });
+  });
+
+  // Geocodifica o endereço do cliente via Nominatim (OpenStreetMap), salva lat/lng no pedido.
+  app.post('/api/pedidos/:id/geocodificar', { preHandler: exigir('gestor', 'expedicao') }, async (req, reply) => {
+    const id = Number((req.params as Corpo).id);
+    const [pedido] = await q(
+      'select p.*, c.endereco from pedido p left join cliente c on c.id = p.cliente_id where p.id = $1', [id]);
+    if (!pedido) return reply.code(404).send({ erro: 'Pedido não encontrado.' });
+    const endereco = String((req.body as Corpo).endereco || pedido.endereco || '').trim();
+    if (!endereco) return reply.code(400).send({ erro: 'Endereço não informado.' });
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(endereco + ', Belém, Pará, Brasil')}`;
+      const r = await fetch(url, { headers: { 'User-Agent': 'SistemaGraoPara/1.0 (contato via administrador)' } });
+      const geo = (await r.json() as any[])[0];
+      if (!geo) return reply.code(404).send({ erro: 'Endereço não localizado. Tente ser mais específico (bairro, número).' });
+      const [p] = await q('update pedido set lat = $2, lng = $3 where id = $1 returning lat, lng', [id, geo.lat, geo.lon]);
+      await auditar(pool, req.usuario!.id, 'geocodificou', 'pedido', id, { lat: geo.lat, lng: geo.lon });
+      return p;
+    } catch {
+      return reply.code(503).send({ erro: 'Serviço de mapas indisponível agora. Tente em alguns minutos.' });
+    }
+  });
+
+  // Pedidos do dia para o mapa de rota — só os que precisam sair.
+  app.get('/api/pedidos/mapa', { preHandler: exigir('gestor', 'expedicao') }, async (req) => {
+    const data = String((req.query as Corpo).data || new Date().toISOString().slice(0, 10));
+    return q(
+      `select p.id, p.situacao, p.forma, p.entrega_em, p.lat, p.lng, p.observacao,
+              c.nome as cliente_nome, c.whatsapp as cliente_whatsapp, c.endereco as cliente_endereco,
+              coalesce(json_agg(json_build_object(
+                'nome', pr.nome, 'tamanho', pr.tamanho, 'quantidade', pi.quantidade
+              ) order by pr.nome) filter (where pi.id is not null), '[]') as itens
+       from pedido p
+       left join cliente c on c.id = p.cliente_id
+       left join pedido_item pi on pi.pedido_id = p.id
+       left join produto pr on pr.id = pi.produto_id
+       where p.entrega_em::date = $1
+         and p.situacao in ('confirmado','em_preparo','expedido')
+       group by p.id, c.id
+       order by p.entrega_em, p.id`, [data]);
+  });
+
+  // ---------------------------------------------------------------- Fotos dos produtos
+
+  app.get('/api/produtos/:id/foto', { preHandler: exigir() }, async (req, reply) => {
+    const [f] = await q('select tipo, dados from produto_foto where produto_id = $1', [Number((req.params as Corpo).id) || 0]);
+    if (!f) return reply.code(404).send({ erro: 'Este produto não tem foto.' });
+    return reply.header('Content-Type', f.tipo).header('Cache-Control', 'private, max-age=31536000, immutable').send(f.dados);
+  });
+}

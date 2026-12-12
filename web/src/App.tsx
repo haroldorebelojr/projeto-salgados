@@ -7,9 +7,12 @@ import { CalcularPedido } from './telas/CalcularPedido';
 import { Estoque } from './telas/Estoque';
 import { Compras } from './telas/Compras';
 import { Cadastros } from './telas/Cadastros';
+import { Clientes } from './telas/Clientes';
+import { Mapa } from './telas/Mapa';
+import { Pedidos } from './telas/Pedidos';
 import { Config } from './telas/Config';
 
-type Tela = 'hoje' | 'posso' | 'pedido' | 'estoque' | 'compras' | 'cadastros' | 'config';
+type Tela = 'hoje' | 'posso' | 'pedido' | 'estoque' | 'compras' | 'cadastros' | 'clientes' | 'pedidos' | 'mapa' | 'config';
 
 // Cada perfil vê um menu diferente. Funcionários não veem custos nem configurações.
 const MENU: { id: Tela; rotulo: string; icone: string; perfis: Perfil[] }[] = [
@@ -19,12 +22,16 @@ const MENU: { id: Tela; rotulo: string; icone: string; perfis: Perfil[] }[] = [
   { id: 'estoque', rotulo: 'Estoque', icone: '▦', perfis: ['gestor', 'producao', 'expedicao'] },
   { id: 'compras', rotulo: 'Compras', icone: '🛒', perfis: ['gestor', 'producao'] },
   { id: 'cadastros', rotulo: 'Receitas e fichas', icone: '☰', perfis: ['gestor', 'producao'] },
+  { id: 'clientes', rotulo: 'Clientes', icone: '👥', perfis: ['gestor'] },
+  { id: 'pedidos', rotulo: 'Pedidos', icone: '📋', perfis: ['gestor', 'expedicao', 'producao'] },
+  { id: 'mapa', rotulo: 'Mapa de rota', icone: '🗺', perfis: ['gestor', 'expedicao'] },
   { id: 'config', rotulo: 'Configurações', icone: '⚙', perfis: ['gestor'] },
 ];
 // Palavras que levam a cada tela no comando de voz ("estoque", "ir para compras"...).
 const VOZ: [RegExp, Tela][] = [
-  [/\b(hoje|in[ií]cio)\b/, 'hoje'], [/\b(posso produzir|produzir|produ[cç][aã]o)\b/, 'posso'], [/\bpedido/, 'pedido'],
-  [/\b(estoque|contagem)\b/, 'estoque'], [/\bcompra/, 'compras'], [/\b(receita|ficha|insumo|produto|salgado)/, 'cadastros'], [/\bconfigura/, 'config'],
+  [/\b(hoje|in[ií]cio)\b/, 'hoje'], [/\b(posso produzir|produzir|produ[cç][aã]o)\b/, 'posso'], [/\bcalcular pedido/, 'pedido'],
+  [/\b(estoque|contagem)\b/, 'estoque'], [/\bcompra/, 'compras'], [/\b(receita|ficha|insumo|produto|salgado)/, 'cadastros'],
+  [/\bcliente/, 'clientes'], [/\bpedido/, 'pedidos'], [/\b(mapa|rota|entrega)/, 'mapa'], [/\bconfigura/, 'config'],
 ];
 
 const guardado = (chave: string) => { try { return localStorage.getItem(chave); } catch { return null; } };
@@ -114,6 +121,9 @@ export function App() {
         {atual.id === 'estoque' && <Estoque gestor={usuario.perfil === 'gestor'} />}
         {atual.id === 'compras' && <Compras gestor={usuario.perfil === 'gestor'} />}
         {atual.id === 'cadastros' && <Cadastros gestor={usuario.perfil === 'gestor'} />}
+        {atual.id === 'clientes' && <Clientes />}
+        {atual.id === 'pedidos' && <Pedidos gestor={usuario.perfil === 'gestor'} />}
+        {atual.id === 'mapa' && <Mapa />}
         {atual.id === 'config' && <Config />}
       </main>
       {fala.suportado && (

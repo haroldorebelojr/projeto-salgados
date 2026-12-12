@@ -234,6 +234,13 @@ html.cozinha .selo { font-size: .85rem; padding: .2rem .7rem; }
   .so-impressao { display: block; }
   .so-impressao .folha { border: 0; padding: 0; font-size: 12pt; }
   body { background: #fff; }
+  /* Cartões de impressão de produto */
+  .cartao-print { display: flex; gap: 1.5rem; padding: 1.2rem; border-bottom: 1px solid #ccc; page-break-inside: avoid; }
+  .print-foto { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; flex: none; }
+  .print-corpo { flex: 1; }
+  .print-corpo h2 { font-size: 14pt; margin-bottom: .4rem; }
+  .print-corpo ul { font-size: 10pt; margin: .3rem 0; }
+  .print-corpo p { font-size: 10pt; margin-bottom: .2rem; }
 }
 
 /* ---- Escolher vários objetos tocando (ex.: insumos de um fornecedor) ---- */
@@ -279,3 +286,18 @@ h2 small { font-size: 1rem; margin-left: .5rem; }
 .fichas { display: flex; flex-wrap: wrap; gap: .5rem; }
 .fichas button { border-radius: 99px; }
 .resumo { background: var(--verde-f); color: var(--verde); border-radius: 10px; padding: .6rem .9rem; }
+
+/* ---- Pedidos: indicador de passos ---- */
+.passos-indicador { display: flex; gap: .5rem; align-items: center; }
+.passo-ind { min-height: 40px; width: 40px; border-radius: 50%; border: 2px solid var(--linha); background: #fff; font-weight: 700; padding: 0; }
+.passo-ind.atual { background: var(--marca); color: #fff; border-color: var(--marca); }
+.passo-ind.feito { background: var(--verde-f); border-color: var(--verde); color: var(--verde); cursor: pointer; }
+
+/* ---- Mapa de rota ---- */
+.lista-rota { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.item-rota { display: flex; gap: .9rem; align-items: flex-start; padding: .9rem; background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); }
+.item-rota.expedido { opacity: .6; }
+.rota-num { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--marca); color: #fff; font-weight: 700; display: grid; place-items: center; }
+.rota-info { flex: 1; display: grid; gap: .15rem; }
+.rota-info strong { font-size: 1rem; }
+.rota-info small { color: var(--suave); }
