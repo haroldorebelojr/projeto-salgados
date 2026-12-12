@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { api, brl, Busca, contem, Erro, Modal, Objeto, Passo, Selo, useDados, Vazio } from '../ui';
+import { useEffect, useRef, useState } from 'react';
+import { api, brl, Busca, contem, Erro, mascaraTelefone, Modal, Objeto, Passo, Selo, useDados, Vazio } from '../ui';
 
 type Situacao = 'aguardando_pagamento' | 'confirmado' | 'em_preparo' | 'expedido' | 'cancelado';
 
@@ -17,23 +17,62 @@ const ROTULO_PROXIMA: Record<string, string> = {
   confirmado: 'Confirmar pedido', em_preparo: 'Iniciar preparo', expedido: 'Marcar como expedido',
 };
 
+type Periodo = 'dia' | 'semana' | '15' | 'mes';
+
+function calcularRange(ref: string, periodo: Periodo): { inicio: string; fim: string } {
+  const d = new Date(ref + 'T00:00:00');
+  if (periodo === 'dia') return { inicio: ref, fim: ref };
+  if (periodo === 'semana') {
+    const dia = d.getDay(); // 0=dom
+    const seg = new Date(d); seg.setDate(d.getDate() - ((dia + 6) % 7));
+    const sex = new Date(seg); sex.setDate(seg.getDate() + 6);
+    return { inicio: seg.toISOString().slice(0, 10), fim: sex.toISOString().slice(0, 10) };
+  }
+  if (periodo === '15') {
+    const fim = new Date(d); fim.setDate(d.getDate() + 14);
+    return { inicio: ref, fim: fim.toISOString().slice(0, 10) };
+  }
+  // mes
+  const inicio = new Date(d.getFullYear(), d.getMonth(), 1);
+  const fim = new Date(d.getFullYear(), d.getMonth() + 1, 0);
+  return { inicio: inicio.toISOString().slice(0, 10), fim: fim.toISOString().slice(0, 10) };
+}
+
 export function Pedidos({ gestor }: { gestor: boolean }) {
   const [data, setData] = useState(() => new Date().toISOString().slice(0, 10));
+  const [periodo, setPeriodo] = useState<Periodo>('dia');
   const [situacao, setSituacao] = useState('');
   const [filtro, setFiltro] = useState('');
-  const { dados, erro, recarregar } = useDados<any[]>(`/pedidos?data=${data}${situacao ? `&situacao=${situacao}` : ''}`);
   const [aberto, setAberto] = useState<any>(null);
   const [novo, setNovo] = useState(false);
 
+  const { inicio, fim } = calcularRange(data, periodo);
+  const url = periodo === 'dia'
+    ? `/pedidos?data=${data}${situacao ? `&situacao=${situacao}` : ''}`
+    : `/pedidos?data_inicio=${inicio}&data_fim=${fim}${situacao ? `&situacao=${situacao}` : ''}`;
+  const { dados, erro, recarregar } = useDados<any[]>(url);
+
   const linhas = (dados ?? []).filter((p) =>
     !filtro.trim() || contem(`${p.cliente_nome ?? ''} ${p.itens?.map((i: any) => i.produto_nome).join(' ')}`, filtro));
+
+  const LABEL_PERIODO: Record<Periodo, string> = { dia: 'Hoje', semana: 'Semana', '15': '15 dias', mes: 'Mês' };
 
   return (
     <>
       <div className="barra">
         {gestor && <button className="primario" onClick={() => setNovo(true)}>+ Pedido</button>}
-        <input type="date" value={data} onChange={(e) => setData(e.target.value)}
-          style={{ width: 'auto', minHeight: 52 }} aria-label="Data de entrega" />
+        <div style={{ display: 'flex', gap: '.3rem' }}>
+          {(['dia', 'semana', '15', 'mes'] as Periodo[]).map((p) => (
+            <button key={p} className={periodo === p ? 'marcado' : 'fantasma'} style={{ minHeight: 44, padding: '0 .6rem', fontSize: '.85rem' }}
+              onClick={() => setPeriodo(p)}>{LABEL_PERIODO[p]}</button>
+          ))}
+        </div>
+        {periodo === 'dia'
+          ? <input type="date" value={data} onChange={(e) => setData(e.target.value)} style={{ width: 'auto', minHeight: 52 }} aria-label="Data" />
+          : <span style={{ alignSelf: 'center', fontSize: '.9rem', color: 'var(--suave)' }}>
+              {inicio === fim ? inicio : `${inicio} → ${fim}`}
+            </span>
+        }
         <select value={situacao} onChange={(e) => setSituacao(e.target.value)}
           style={{ width: 'auto', minHeight: 52 }} aria-label="Situação">
           <option value="">Todas as situações</option>
@@ -42,15 +81,15 @@ export function Pedidos({ gestor }: { gestor: boolean }) {
         <Busca valor={filtro} onMudar={setFiltro} dica="Pesquisar cliente ou salgado" />
       </div>
       <Erro msg={erro} />
-      {dados && !linhas.length && <Vazio>Nenhum pedido para este dia{filtro ? ` com "${filtro}"` : ''}.</Vazio>}
+      {dados && !linhas.length && <Vazio>Nenhum pedido no período{filtro ? ` com "${filtro}"` : ''}.</Vazio>}
       <div className="grade-obj">
         {linhas.map((p) => (
           <Objeto key={p.id} titulo={p.cliente_nome ?? 'Sem cliente'} onClick={() => setAberto(p)}
             cor={p.situacao === 'cancelado' ? 'vermelho' : p.situacao === 'aguardando_pagamento' ? 'amarelo' : undefined}>
             <Selo cor={COR_SIT[p.situacao as Situacao]}>{NOME_SIT[p.situacao as Situacao]}</Selo>
-            <small>{p.forma === 'frito' ? '🔥 Frito' : '❄ Congelado'} · {new Date(p.entrega_em).toLocaleDateString('pt-BR')}</small>
+            <small>{p.forma === 'frito' ? '🔥 Frito' : '❄ Congelado'} · {new Date(p.entrega_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small>
             <small>{(p.itens as any[]).map((i) => `${i.quantidade}× ${i.produto_nome} ${i.produto_tamanho}`).join(', ')}</small>
-            {gestor && p.valor_total > 0 && <span className="obj-numero">{brl(p.valor_total + p.taxa_entrega)}</span>}
+            {gestor && p.valor_total > 0 && <span className="obj-numero">{brl(Math.max(0, Number(p.valor_total) - Number(p.desconto ?? 0) + Number(p.taxa_entrega)))}</span>}
           </Objeto>
         ))}
       </div>
@@ -105,7 +144,7 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
     } catch (e: any) { setErro(e.message); } finally { setAguarda(false); }
   }
 
-  const total = gestor ? (Number(pedido.valor_total) + Number(pedido.taxa_entrega)) : null;
+  const total = gestor ? Math.max(0, Number(pedido.valor_total) - Number(pedido.desconto ?? 0) + Number(pedido.taxa_entrega)) : null;
   const sinalPago = !!pedido.sinal_pago_em;
 
   return (
@@ -113,7 +152,7 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
       <div className="pilha">
         <div className="grade duas">
           <p><strong>Situação:</strong> <Selo cor={COR_SIT[pedido.situacao as Situacao]}>{NOME_SIT[pedido.situacao as Situacao]}</Selo></p>
-          <p><strong>Entrega:</strong> {new Date(pedido.entrega_em).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p><strong>Entrega:</strong> {new Date(pedido.entrega_em).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
           <p><strong>Forma:</strong> {pedido.forma === 'frito' ? '🔥 Entrega frito' : '❄ Entrega congelado'}</p>
           <p><strong>Canal:</strong> {pedido.canal}</p>
         </div>
@@ -128,13 +167,17 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
         </ul>
 
         {gestor && (
-          <div className="grade duas">
-            <p><strong>Subtotal:</strong> {brl(pedido.valor_total)}</p>
-            <p><strong>Taxa de entrega:</strong> {brl(pedido.taxa_entrega)}</p>
-            <p><strong>Total:</strong> <strong>{brl(total)}</strong></p>
-            <p><strong>Sinal (50%):</strong> {brl(pedido.sinal)}
-              {sinalPago ? <Selo cor="verde"> pago via {pedido.sinal_forma}</Selo> : <Selo cor="amarelo"> não pago</Selo>}
-            </p>
+          <div style={{ background: 'var(--fundo-alt, #f5f5f5)', borderRadius: '.5rem', padding: '.75rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '.25rem .5rem' }}>
+              <span>Subtotal dos produtos</span><span style={{ textAlign: 'right' }}>{brl(pedido.valor_total)}</span>
+              {Number(pedido.taxa_entrega) > 0 && <><span>Frete</span><span style={{ textAlign: 'right' }}>+ {brl(pedido.taxa_entrega)}</span></>}
+              {Number(pedido.desconto) > 0 && <><span>Desconto</span><span style={{ textAlign: 'right', color: 'var(--verde)' }}>− {brl(pedido.desconto)}</span></>}
+              <strong>Total</strong><strong style={{ textAlign: 'right' }}>{brl(total)}</strong>
+              <span>Sinal (50%)</span>
+              <span style={{ textAlign: 'right' }}>
+                {brl(pedido.sinal)} {sinalPago ? <Selo cor="verde">pago via {pedido.sinal_forma}</Selo> : <Selo cor="amarelo">não pago</Selo>}
+              </span>
+            </div>
           </div>
         )}
 
@@ -176,30 +219,61 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
   const [passo, setPasso] = useState(1);
   const [erro, setErro] = useState('');
   const [aguarda, setAguarda] = useState(false);
+  const [pedidoSalvo, setPedidoSalvo] = useState<any>(null);
+  const areaImpressao = useRef<HTMLDivElement>(null);
 
   // Dados do pedido
   const [clienteId, setClienteId] = useState('');
+  const [buscaCliente, setBuscaCliente] = useState('');
   const [canal, setCanal] = useState('direto');
   const [entregaEm, setEntregaEm] = useState(() => {
-    const d = new Date(); d.setDate(d.getDate() + 1);
-    return d.toISOString().slice(0, 10);
+    const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0);
+    return d.toISOString().slice(0, 16);
   });
   const [forma, setForma] = useState<'congelado' | 'frito'>('congelado');
   const [taxaEntrega, setTaxaEntrega] = useState(0);
+  const [desconto, setDesconto] = useState(0);
   const [observacao, setObservacao] = useState('');
   const [itens, setItens] = useState<{ produto_id: number; quantidade: number; preco: number; nome: string; tamanho: string }[]>([]);
+  const [tipoAtivo, setTipoAtivo] = useState('salgado');
+  const [grupoAberto, setGrupoAberto] = useState<string | null>(null);
+  const [filtroItens, setFiltroItens] = useState('');
 
   // Produtos ativos com ficha
   const produtosAtivos = (produtos ?? []).filter((p) => p.ativo && p.ficha);
 
-  function adicionarProduto(produtoId: number) {
-    const p = produtosAtivos.find((x) => x.id === produtoId);
-    if (!p || itens.find((i) => i.produto_id === produtoId)) return;
-    // Base: preço mínimo direto do cento ÷ 100
-    const precoBase = gestor && p.preco_minimo_cento_direto
-      ? Math.ceil(p.preco_minimo_cento_direto / 100 * 100) / 100 // arredonda para cima
-      : 0;
-    setItens([...itens, { produto_id: produtoId, quantidade: 100, preco: precoBase, nome: p.nome, tamanho: p.tamanho }]);
+  // Tipos disponíveis (deduzidos dos produtos)
+  const tipos = [...new Set(produtosAtivos.map((p: any) => p.tipo || 'salgado'))];
+  const ROTULO_TIPO: Record<string, string> = { salgado: 'Salgados', bebida: 'Bebidas', doce: 'Doces', outro: 'Outros' };
+
+  // Grupos por nome dentro do tipo ativo
+  const grupoPorNome = produtosAtivos
+    .filter((p: any) => (p.tipo || 'salgado') === tipoAtivo)
+    .reduce((acc: Record<string, any>, p: any) => {
+      if (!acc[p.nome]) acc[p.nome] = { nome: p.nome, foto_v: p.foto_v, id: p.id, variantes: [] };
+      acc[p.nome].variantes.push(p);
+      return acc;
+    }, {});
+  const grupos = Object.values(grupoPorNome).filter((g: any) =>
+    !filtroItens.trim() || contem(g.nome, filtroItens));
+
+  function qtdNoItem(produtoId: number) {
+    return itens.find((i) => i.produto_id === produtoId)?.quantidade ?? 0;
+  }
+
+  function atualizarQtd(produto: any, delta: number) {
+    const atual = qtdNoItem(produto.id);
+    const nova = Math.max(0, atual + delta);
+    if (nova === 0) {
+      setItens((prev) => prev.filter((i) => i.produto_id !== produto.id));
+    } else if (atual === 0) {
+      const precoBase = gestor && produto.preco_minimo_cento_direto
+        ? Math.ceil(produto.preco_minimo_cento_direto / 100 * 100) / 100
+        : 0;
+      setItens((prev) => [...prev, { produto_id: produto.id, quantidade: nova, preco: precoBase, nome: produto.nome, tamanho: produto.tamanho }]);
+    } else {
+      setItens((prev) => prev.map((i) => i.produto_id === produto.id ? { ...i, quantidade: nova } : i));
+    }
   }
 
   function atualizarItem(id: number, parte: Partial<{ quantidade: number; preco: number }>) {
@@ -207,19 +281,25 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
   }
 
   const subtotal = itens.reduce((s, i) => s + i.quantidade * i.preco, 0);
-  const total = subtotal + taxaEntrega;
+  const total = Math.max(0, subtotal - desconto + taxaEntrega);
   const sinalSugerido = Math.round(total * 0.5 * 100) / 100;
 
   async function salvar() {
     setAguarda(true);
     try {
-      await api('/pedidos', {
+      const p = await api('/pedidos', {
         cliente_id: clienteId ? Number(clienteId) : null,
-        canal, entrega_em: entregaEm, forma, taxa_entrega: taxaEntrega, observacao,
+        canal, entrega_em: entregaEm, forma, taxa_entrega: taxaEntrega, desconto, observacao,
         itens: itens.map((i) => ({ produto_id: i.produto_id, quantidade: i.quantidade, preco_unitario: i.preco })),
       });
-      onSalvar();
+      setPedidoSalvo(p);
     } catch (e: any) { setErro(e.message); setAguarda(false); }
+  }
+
+  function imprimir(tipo: 'recibo' | 'etiquetas') {
+    if (!areaImpressao.current || !pedidoSalvo) return;
+    areaImpressao.current.dataset.tipo = tipo;
+    window.print();
   }
 
   return (
@@ -236,12 +316,34 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
         {passo === 1 && (
           <div className="pilha">
             <h3>1. Cliente</h3>
-            <label className="campo"><span>Cliente</span>
-              <select value={clienteId} onChange={(e) => setClienteId(e.target.value)}>
-                <option value="">— Sem cliente (balcão) —</option>
-                {(clientes ?? []).map((c) => <option key={c.id} value={c.id}>{c.nome} {c.whatsapp ? `· ${c.whatsapp}` : ''}</option>)}
-              </select>
-            </label>
+            <div className="campo">
+              <span>Cliente</span>
+              {clienteId ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+                  <span style={{ flex: 1 }}>{(clientes ?? []).find((c: any) => String(c.id) === clienteId)?.nome}</span>
+                  <button type="button" className="fantasma" aria-label="Remover cliente" onClick={() => { setClienteId(''); setBuscaCliente(''); }}>✕</button>
+                </div>
+              ) : (
+                <>
+                  <Busca valor={buscaCliente} onMudar={setBuscaCliente} dica="Pesquisar por nome ou telefone" />
+                  <div style={{ maxHeight: '14rem', overflowY: 'auto', marginTop: '.25rem' }}>
+                    <button type="button" className={'escolha' + (!clienteId && buscaCliente === '' ? ' sim' : '')}
+                      style={{ width: '100%', textAlign: 'left' }} onClick={() => setClienteId('')}>
+                      — Sem cliente (balcão) —
+                    </button>
+                    {(clientes ?? [])
+                      .filter((c: any) => c.ativo !== false && (!buscaCliente.trim() || contem(`${c.nome} ${c.whatsapp}`, buscaCliente)))
+                      .slice(0, 20)
+                      .map((c: any) => (
+                        <button key={c.id} type="button" className="escolha" style={{ width: '100%', textAlign: 'left' }}
+                          onClick={() => { setClienteId(String(c.id)); setBuscaCliente(''); }}>
+                          <span><strong>{c.nome}</strong><small>{c.whatsapp ? mascaraTelefone(c.whatsapp) : 'sem WhatsApp'}</small></span>
+                        </button>
+                      ))}
+                  </div>
+                </>
+              )}
+            </div>
             <label className="campo"><span>Canal de venda</span>
               <select value={canal} onChange={(e) => setCanal(e.target.value)}>
                 <option value="direto">Direto</option>
@@ -250,8 +352,8 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                 <option value="site">Site</option>
               </select>
             </label>
-            <label className="campo"><span>Data de entrega</span>
-              <input type="date" value={entregaEm} onChange={(e) => setEntregaEm(e.target.value)} required />
+            <label className="campo"><span>Data e hora de entrega / retirada *</span>
+              <input type="datetime-local" value={entregaEm} onChange={(e) => setEntregaEm(e.target.value)} required />
             </label>
             <div className="opcoes" role="radiogroup" aria-label="Forma de entrega">
               <button type="button" role="radio" aria-checked={forma === 'congelado'} className={'opcao' + (forma === 'congelado' ? ' sim' : '')} onClick={() => setForma('congelado')}>
@@ -270,58 +372,128 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
         {passo === 2 && (
           <div className="pilha">
             <h3>2. Produtos</h3>
-            <label className="campo"><span>Adicionar produto</span>
-              <select value="" onChange={(e) => { adicionarProduto(Number(e.target.value)); e.target.value = ''; }}>
-                <option value="">— Tocar para adicionar —</option>
-                {produtosAtivos.filter((p) => !itens.find((i) => i.produto_id === p.id))
-                  .map((p) => <option key={p.id} value={p.id}>{p.nome} {p.tamanho}</option>)}
-              </select>
-            </label>
-            {itens.length === 0 && <Vazio>Nenhum produto adicionado ainda.</Vazio>}
-            {itens.map((it) => (
-              <div key={it.produto_id} className="linha-item">
-                <span style={{ flex: 1 }}><strong>{it.nome}</strong> {it.tamanho}</span>
-                <Passo valor={it.quantidade} onMudar={(v) => atualizarItem(it.produto_id, { quantidade: v })} passo={10} rotulo="Quantidade" />
-                <span style={{ marginLeft: '.5rem', whiteSpace: 'nowrap' }}>unidades</span>
-                <button type="button" className="fantasma" aria-label="Remover" onClick={() => setItens(itens.filter((i) => i.produto_id !== it.produto_id))}>✕</button>
+
+            {/* Sacola: itens já adicionados */}
+            {itens.length > 0 && (
+              <div style={{ background: 'var(--fundo-alt, #f5f5f5)', borderRadius: '.5rem', padding: '.75rem', marginBottom: '.25rem' }}>
+                <strong style={{ fontSize: '.85rem' }}>No pedido ({itens.length} produto{itens.length > 1 ? 's' : ''}):</strong>
+                <div style={{ marginTop: '.4rem', display: 'flex', flexWrap: 'wrap', gap: '.4rem' }}>
+                  {itens.map((it) => (
+                    <span key={it.produto_id} style={{ display: 'flex', alignItems: 'center', gap: '.3rem', background: 'var(--cor-fundo)', border: '1px solid var(--borda)', borderRadius: '.4rem', padding: '.2rem .5rem', fontSize: '.85rem' }}>
+                      {it.quantidade}× {it.nome} {it.tamanho}
+                      <button type="button" className="fantasma" aria-label="Remover" style={{ minHeight: 'auto', padding: '0 .2rem', fontSize: '.8rem' }}
+                        onClick={() => setItens(itens.filter((i) => i.produto_id !== it.produto_id))}>✕</button>
+                    </span>
+                  ))}
+                </div>
               </div>
-            ))}
+            )}
+
+            {/* Tipo */}
+            {tipos.length > 1 && (
+              <div className="abas">
+                {tipos.map((t: string) => (
+                  <button key={t} className={tipoAtivo === t ? 'ativa' : ''} onClick={() => { setTipoAtivo(t); setGrupoAberto(null); setFiltroItens(''); }}>
+                    {ROTULO_TIPO[t] ?? t}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Sub-view: tamanhos do grupo aberto */}
+            {grupoAberto ? (
+              <>
+                <button type="button" className="fantasma" style={{ alignSelf: 'flex-start' }} onClick={() => setGrupoAberto(null)}>← Voltar</button>
+                <h4 style={{ margin: 0 }}>{grupoAberto}</h4>
+                <div className="grade-obj">
+                  {((grupoPorNome as any)[grupoAberto]?.variantes ?? []).map((v: any) => {
+                    const q = qtdNoItem(v.id);
+                    return (
+                      <div key={v.id} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '.5rem', padding: '1rem', border: `2px solid ${q > 0 ? 'var(--verde)' : 'var(--borda)'}`, borderRadius: '.75rem', minWidth: '8rem' }}>
+                        {v.foto_v && <img src={`/api/produtos/${v.id}/foto?v=${v.foto_v}`} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: '.5rem' }} loading="lazy" />}
+                        <strong>{v.tamanho}</strong>
+                        <small>{v.peso_g} g · {v.categoria === 'nobre' ? 'Nobre' : 'Padrão'}</small>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+                          <button type="button" className="fantasma" style={{ minHeight: 44, minWidth: 44, fontSize: '1.4rem', fontWeight: 'bold' }} onClick={() => atualizarQtd(v, -10)}>−</button>
+                          <span style={{ fontSize: '1.1rem', minWidth: '2.5rem', textAlign: 'center' }}>{q > 0 ? q : '0'}</span>
+                          <button type="button" className="fantasma" style={{ minHeight: 44, minWidth: 44, fontSize: '1.4rem', fontWeight: 'bold' }} onClick={() => atualizarQtd(v, 10)}>+</button>
+                        </div>
+                        {q > 0 && <small style={{ color: 'var(--verde)' }}>✓ {q} un.</small>}
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <Busca valor={filtroItens} onMudar={setFiltroItens} dica={`Pesquisar ${ROTULO_TIPO[tipoAtivo] ?? 'produto'}…`} />
+                {grupos.length === 0 && <Vazio>Nenhum produto encontrado.</Vazio>}
+                <div className="grade-obj">
+                  {grupos.map((g: any) => {
+                    const totalQtd = g.variantes.reduce((s: number, v: any) => s + qtdNoItem(v.id), 0);
+                    return (
+                      <Objeto key={g.nome} titulo={g.nome}
+                        foto={g.foto_v ? `/api/produtos/${g.id}/foto?v=${g.foto_v}` : null}
+                        cor={totalQtd > 0 ? 'verde' : undefined}
+                        onClick={() => setGrupoAberto(g.nome)}>
+                        <small>{g.variantes.length} tamanho{g.variantes.length > 1 ? 's' : ''}{totalQtd > 0 ? ` · ${totalQtd} un. no pedido` : ''}</small>
+                      </Objeto>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+
             <footer>
-              <button className="fantasma" onClick={() => setPasso(1)}>← Voltar</button>
-              <button className="primario" disabled={itens.length === 0} onClick={() => setPasso(3)}>Próximo →</button>
+              <button className="fantasma" onClick={() => { setPasso(1); setGrupoAberto(null); }}>← Voltar</button>
+              <button className="primario" disabled={itens.length === 0} onClick={() => { setPasso(3); setGrupoAberto(null); }}>Próximo →</button>
             </footer>
           </div>
         )}
 
         {passo === 3 && (
           <div className="pilha">
-            <h3>3. Preços</h3>
+            <h3>3. Preços e fechamento</h3>
             {!gestor && <p className="explica">Os preços serão definidos pelo gestor ao confirmar.</p>}
+
+            {/* Preço por item */}
             {itens.map((it) => (
               <div key={it.produto_id} className="linha-item">
-                <span style={{ flex: 1 }}><strong>{it.nome}</strong> {it.tamanho} · {it.quantidade} unidades</span>
+                <span style={{ flex: 1 }}><strong>{it.nome}</strong> {it.tamanho} · {it.quantidade} un.</span>
                 {gestor && (
-                  <label className="campo" style={{ width: 'auto' }}>
-                    <span>Preço/unidade</span>
+                  <label className="campo" style={{ width: 'auto', margin: 0 }}>
+                    <span style={{ fontSize: '.8rem' }}>R$/un.</span>
                     <input type="number" min="0" step="0.01" value={it.preco || ''} style={{ width: '7rem' }}
                       onChange={(e) => atualizarItem(it.produto_id, { preco: Number(e.target.value) })} />
                   </label>
                 )}
-                {gestor && <span style={{ whiteSpace: 'nowrap' }}>{brl(it.quantidade * it.preco)}</span>}
+                {gestor && <span style={{ whiteSpace: 'nowrap', minWidth: '5rem', textAlign: 'right' }}>{brl(it.quantidade * it.preco)}</span>}
               </div>
             ))}
+
             {gestor && (
-              <div className="grade duas">
-                <label className="campo"><span>Taxa de entrega (R$)</span>
-                  <input type="number" min="0" step="0.5" value={taxaEntrega || ''}
-                    onChange={(e) => setTaxaEntrega(Number(e.target.value))} />
-                </label>
-                <div>
-                  <p><strong>Subtotal:</strong> {brl(subtotal)}</p>
-                  <p><strong>Total:</strong> {brl(total)}</p>
-                  <p><strong>Sinal sugerido (50%):</strong> {brl(sinalSugerido)}</p>
+              <>
+                <hr style={{ border: 'none', borderTop: '1px solid var(--borda)' }} />
+                <div className="grade duas">
+                  <label className="campo"><span>Frete / taxa de entrega (R$)</span>
+                    <input type="number" min="0" step="0.5" value={taxaEntrega || ''}
+                      onChange={(e) => setTaxaEntrega(Number(e.target.value))} />
+                  </label>
+                  <label className="campo"><span>Desconto (R$)</span>
+                    <input type="number" min="0" step="0.5" value={desconto || ''}
+                      onChange={(e) => setDesconto(Number(e.target.value))} />
+                  </label>
                 </div>
-              </div>
+                <div style={{ background: 'var(--fundo-alt, #f5f5f5)', borderRadius: '.5rem', padding: '1rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '.25rem .5rem' }}>
+                    <span>Subtotal dos produtos</span><span style={{ textAlign: 'right' }}>{brl(subtotal)}</span>
+                    {taxaEntrega > 0 && <><span>Frete</span><span style={{ textAlign: 'right' }}>+ {brl(taxaEntrega)}</span></>}
+                    {desconto > 0 && <><span>Desconto</span><span style={{ textAlign: 'right', color: 'var(--verde)' }}>− {brl(desconto)}</span></>}
+                    <strong>Total</strong><strong style={{ textAlign: 'right', fontSize: '1.1rem' }}>{brl(total)}</strong>
+                    <span style={{ color: 'var(--suave)', fontSize: '.85rem' }}>Sinal sugerido (50%)</span><span style={{ textAlign: 'right', color: 'var(--suave)', fontSize: '.85rem' }}>{brl(sinalSugerido)}</span>
+                  </div>
+                </div>
+              </>
             )}
             <footer>
               <button className="fantasma" onClick={() => setPasso(2)}>← Voltar</button>
@@ -330,29 +502,196 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
           </div>
         )}
 
-        {passo === 4 && (
-          <div className="pilha">
-            <h3>4. Confirmar</h3>
-            <div className="grade duas">
-              <p><strong>Cliente:</strong> {clientes?.find((c) => String(c.id) === clienteId)?.nome ?? 'Balcão'}</p>
-              <p><strong>Entrega:</strong> {new Date(entregaEm).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-              <p><strong>Forma:</strong> {forma === 'frito' ? '🔥 Entrega frito' : '❄ Entrega congelado'}</p>
-              {gestor && <p><strong>Total:</strong> {brl(total)} · sinal {brl(sinalSugerido)}</p>}
+        {passo === 4 && !pedidoSalvo && (() => {
+          const cliente = (clientes ?? []).find((c: any) => String(c.id) === clienteId);
+          return (
+            <div className="pilha">
+              <h3>4. Confirmar e salvar</h3>
+
+              {/* Resumo do pedido */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.5rem 1rem' }}>
+                <div>
+                  <p style={{ marginBottom: '.2rem' }}><strong>Cliente</strong></p>
+                  <p>{cliente?.nome ?? '— Balcão —'}</p>
+                  {cliente?.whatsapp && <p style={{ color: 'var(--suave)', fontSize: '.9rem' }}>{mascaraTelefone(cliente.whatsapp)}</p>}
+                  {cliente?.endereco && <p style={{ color: 'var(--suave)', fontSize: '.9rem' }}>{cliente.endereco}</p>}
+                </div>
+                <div>
+                  <p style={{ marginBottom: '.2rem' }}><strong>Entrega</strong></p>
+                  <p>{new Date(entregaEm).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+                  <p style={{ color: 'var(--suave)', fontSize: '.9rem' }}>{new Date(entregaEm).toLocaleString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · Canal: {canal} · {forma === 'frito' ? 'Frito' : 'Congelado'}</p>
+                </div>
+              </div>
+
+              <h4 style={{ marginBottom: '.25rem' }}>Produtos</h4>
+              <ul className="itens-compra">
+                {itens.map((i) => (
+                  <li key={i.produto_id}>
+                    <span>{i.nome} {i.tamanho}</span>
+                    <span>{i.quantidade} un. {gestor && i.preco > 0 && <small style={{ color: 'var(--suave)' }}>({brl(i.quantidade * i.preco)})</small>}</span>
+                  </li>
+                ))}
+              </ul>
+
+              {gestor && (
+                <div style={{ background: 'var(--fundo-alt, #f5f5f5)', borderRadius: '.5rem', padding: '.75rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: '.2rem .5rem' }}>
+                    <span>Subtotal</span><span style={{ textAlign: 'right' }}>{brl(subtotal)}</span>
+                    {taxaEntrega > 0 && <><span>Frete</span><span style={{ textAlign: 'right' }}>+ {brl(taxaEntrega)}</span></>}
+                    {desconto > 0 && <><span>Desconto</span><span style={{ textAlign: 'right', color: 'var(--verde)' }}>− {brl(desconto)}</span></>}
+                    <strong>Total</strong><strong style={{ textAlign: 'right' }}>{brl(total)}</strong>
+                    <span style={{ color: 'var(--suave)', fontSize: '.85rem' }}>Sinal (50%)</span><span style={{ textAlign: 'right', color: 'var(--suave)', fontSize: '.85rem' }}>{brl(sinalSugerido)}</span>
+                  </div>
+                </div>
+              )}
+
+              <label className="campo"><span>Observação (opcional)</span>
+                <textarea rows={2} value={observacao} onChange={(e) => setObservacao(e.target.value)} />
+              </label>
+              <Erro msg={erro} />
+              <footer>
+                <button className="fantasma" onClick={() => setPasso(3)}>← Voltar</button>
+                <button className="primario" onClick={salvar} disabled={aguarda}>Salvar pedido</button>
+              </footer>
             </div>
-            <ul className="itens-compra">
-              {itens.map((i) => <li key={i.produto_id}><span>{i.nome} {i.tamanho}</span><span>{i.quantidade} un.</span></li>)}
-            </ul>
-            <label className="campo"><span>Observação (opcional)</span>
-              <textarea rows={2} value={observacao} onChange={(e) => setObservacao(e.target.value)} />
-            </label>
-            <Erro msg={erro} />
-            <footer>
-              <button className="fantasma" onClick={() => setPasso(3)}>← Voltar</button>
-              <button className="primario" onClick={salvar} disabled={aguarda}>Salvar pedido</button>
+          );
+        })()}
+
+        {/* Tela de sucesso após salvar */}
+        {pedidoSalvo && (
+          <div className="pilha" style={{ alignItems: 'center', textAlign: 'center', padding: '1.5rem 0' }}>
+            <p style={{ fontSize: '2rem' }}>✅</p>
+            <h3 style={{ margin: 0 }}>Pedido #{pedidoSalvo.id} salvo!</h3>
+            <p style={{ color: 'var(--suave)' }}>
+              {(clientes ?? []).find((c: any) => String(c.id) === clienteId)?.nome ?? 'Balcão'} · {new Date(entregaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+            </p>
+            <div style={{ display: 'flex', gap: '.75rem', flexWrap: 'wrap', justifyContent: 'center', marginTop: '.5rem' }}>
+              <button className="fantasma" onClick={() => imprimir('recibo')}>Imprimir recibo</button>
+              <button className="fantasma" onClick={() => imprimir('etiquetas')}>Imprimir etiquetas</button>
+            </div>
+            <footer style={{ marginTop: '1rem' }}>
+              <button className="primario" onClick={onSalvar}>Fechar</button>
             </footer>
           </div>
         )}
+
+      </div>
+
+      {/* Área de impressão (escondida na tela, visível só ao imprimir) */}
+      <div className="so-impressao" ref={areaImpressao} style={{ display: 'none' }}>
+        {pedidoSalvo && (
+          <ImprimirPedido
+            pedidoId={pedidoSalvo.id}
+            cliente={(clientes ?? []).find((c: any) => String(c.id) === clienteId)}
+            entregaEm={entregaEm} canal={canal} forma={forma}
+            itens={itens} subtotal={subtotal} taxaEntrega={taxaEntrega} desconto={desconto} total={total}
+            sinalSugerido={sinalSugerido} observacao={observacao} gestor={gestor}
+          />
+        )}
       </div>
     </Modal>
+  );
+}
+
+// ---------------------------------------------------------------- Impressão do pedido
+
+function ImprimirPedido({ pedidoId, cliente, entregaEm, canal, forma, itens, subtotal, taxaEntrega, desconto, total, sinalSugerido, observacao, gestor }: {
+  pedidoId: number; cliente: any; entregaEm: string; canal: string; forma: string;
+  itens: { produto_id: number; quantidade: number; preco: number; nome: string; tamanho: string }[];
+  subtotal: number; taxaEntrega: number; desconto: number; total: number; sinalSugerido: number;
+  observacao: string; gestor: boolean;
+}) {
+  const qrRef = useRef<HTMLCanvasElement>(null);
+  const qrTexto = `Pedido #${pedidoId}`;
+
+  useEffect(() => {
+    if (!qrRef.current) return;
+    import('qrcode').then((QR) => QR.toCanvas(qrRef.current!, qrTexto, { width: 120, margin: 1 })).catch(() => {});
+  }, [pedidoId]);
+
+  const dataHora = new Date(entregaEm).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+
+  return (
+    <div className="folha">
+      {/* Recibo */}
+      <div className="recibo-pedido">
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1rem' }}>
+          <div>
+            <h1 style={{ fontSize: '14pt', margin: 0 }}>Grão Pará Salgados</h1>
+            <h2 style={{ fontSize: '12pt', margin: '.2rem 0 0' }}>Pedido #{pedidoId}</h2>
+          </div>
+          <canvas ref={qrRef} />
+        </div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.3rem .8rem', marginBottom: '.8rem', fontSize: '10pt' }}>
+          <div><strong>Cliente:</strong> {cliente?.nome ?? '— Balcão —'}{cliente?.whatsapp ? ` · ${cliente.whatsapp}` : ''}</div>
+          <div><strong>Entrega:</strong> {dataHora}</div>
+          <div><strong>Forma:</strong> {forma === 'frito' ? 'Entrega frito' : 'Entrega congelado'}</div>
+          <div><strong>Canal:</strong> {canal}</div>
+          {cliente?.endereco && <div style={{ gridColumn: '1/-1' }}><strong>Endereço:</strong> {cliente.endereco}</div>}
+        </div>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10pt', marginBottom: '.6rem' }}>
+          <thead><tr style={{ borderBottom: '1px solid #ccc' }}>
+            <th style={{ textAlign: 'left', padding: '.2rem .4rem' }}>Produto</th>
+            <th style={{ textAlign: 'center', padding: '.2rem .4rem' }}>Qtd.</th>
+            {gestor && <><th style={{ textAlign: 'right', padding: '.2rem .4rem' }}>R$/un.</th><th style={{ textAlign: 'right', padding: '.2rem .4rem' }}>Subtotal</th></>}
+          </tr></thead>
+          <tbody>
+            {itens.map((it) => (
+              <tr key={it.produto_id} style={{ borderBottom: '1px solid #eee' }}>
+                <td style={{ padding: '.2rem .4rem' }}>{it.nome} {it.tamanho}</td>
+                <td style={{ textAlign: 'center', padding: '.2rem .4rem' }}>{it.quantidade} un.</td>
+                {gestor && <><td style={{ textAlign: 'right', padding: '.2rem .4rem' }}>{it.preco > 0 ? `R$ ${it.preco.toFixed(2).replace('.', ',')}` : '—'}</td><td style={{ textAlign: 'right', padding: '.2rem .4rem' }}>{it.preco > 0 ? `R$ ${(it.quantidade * it.preco).toFixed(2).replace('.', ',')}` : '—'}</td></>}
+              </tr>
+            ))}
+          </tbody>
+          {gestor && (
+            <tfoot>
+              <tr style={{ borderTop: '1px solid #ccc' }}>
+                <td colSpan={2} style={{ padding: '.3rem .4rem', textAlign: 'right' }}>Subtotal</td>
+                <td colSpan={2} style={{ padding: '.3rem .4rem', textAlign: 'right' }}>R$ {subtotal.toFixed(2).replace('.', ',')}</td>
+              </tr>
+              {taxaEntrega > 0 && <tr><td colSpan={2} style={{ padding: '.1rem .4rem', textAlign: 'right' }}>Frete</td><td colSpan={2} style={{ padding: '.1rem .4rem', textAlign: 'right' }}>+ R$ {taxaEntrega.toFixed(2).replace('.', ',')}</td></tr>}
+              {desconto > 0 && <tr><td colSpan={2} style={{ padding: '.1rem .4rem', textAlign: 'right' }}>Desconto</td><td colSpan={2} style={{ padding: '.1rem .4rem', textAlign: 'right' }}>- R$ {desconto.toFixed(2).replace('.', ',')}</td></tr>}
+              <tr style={{ fontWeight: 'bold' }}><td colSpan={2} style={{ padding: '.3rem .4rem', textAlign: 'right' }}>TOTAL</td><td colSpan={2} style={{ padding: '.3rem .4rem', textAlign: 'right' }}>R$ {total.toFixed(2).replace('.', ',')}</td></tr>
+              <tr><td colSpan={2} style={{ padding: '.1rem .4rem', textAlign: 'right', color: '#777' }}>Sinal (50%)</td><td colSpan={2} style={{ padding: '.1rem .4rem', textAlign: 'right', color: '#777' }}>R$ {sinalSugerido.toFixed(2).replace('.', ',')}</td></tr>
+            </tfoot>
+          )}
+        </table>
+        {observacao && <p style={{ fontSize: '10pt' }}><strong>Obs:</strong> {observacao}</p>}
+      </div>
+
+      {/* Etiquetas — uma por item */}
+      <div className="etiquetas-pedido" style={{ marginTop: '1.5rem' }}>
+        <h3 style={{ fontSize: '11pt', borderBottom: '1px solid #ccc', paddingBottom: '.3rem' }}>Etiquetas das caixas</h3>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '.6rem', marginTop: '.6rem' }}>
+          {itens.map((it, idx) => (
+            <EtiquetaItem key={it.produto_id} pedidoId={pedidoId} item={it} idx={idx + 1} total={itens.length}
+              clienteNome={cliente?.nome ?? 'Balcão'} entregaEm={entregaEm} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function EtiquetaItem({ pedidoId, item, idx, total, clienteNome, entregaEm }: {
+  pedidoId: number; item: any; idx: number; total: number; clienteNome: string; entregaEm: string;
+}) {
+  const qrRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!qrRef.current) return;
+    import('qrcode').then((QR) => QR.toCanvas(qrRef.current!, `Pedido #${pedidoId}`, { width: 72, margin: 1 })).catch(() => {});
+  }, [pedidoId]);
+  return (
+    <div style={{ border: '1px solid #ccc', borderRadius: '4px', padding: '.5rem .6rem', display: 'flex', gap: '.5rem', alignItems: 'center', pageBreakInside: 'avoid' }}>
+      <canvas ref={qrRef} />
+      <div style={{ flex: 1, fontSize: '9pt', lineHeight: 1.4 }}>
+        <div style={{ fontWeight: 'bold', fontSize: '10pt' }}>Pedido #{pedidoId} · Cx {idx}/{total}</div>
+        <div>{item.nome} {item.tamanho}</div>
+        <div><strong>{item.quantidade} unidades</strong></div>
+        <div style={{ color: '#555' }}>{clienteNome}</div>
+        <div style={{ color: '#555' }}>{new Date(entregaEm).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</div>
+      </div>
+    </div>
   );
 }

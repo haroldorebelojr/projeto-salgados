@@ -241,6 +241,9 @@ html.cozinha .selo { font-size: .85rem; padding: .2rem .7rem; }
   .print-corpo h2 { font-size: 14pt; margin-bottom: .4rem; }
   .print-corpo ul { font-size: 10pt; margin: .3rem 0; }
   .print-corpo p { font-size: 10pt; margin-bottom: .2rem; }
+  /* Recibo e etiquetas do pedido */
+  .recibo-pedido { page-break-after: always; }
+  .etiquetas-pedido { page-break-before: always; }
 }
 
 /* ---- Escolher vários objetos tocando (ex.: insumos de um fornecedor) ---- */

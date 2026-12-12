@@ -5,20 +5,24 @@ export function Clientes() {
   const { dados, erro, recarregar } = useDados<any[]>('/clientes');
   const [edit, setEdit] = useState<any>(null);
   const [filtro, setFiltro] = useState('');
+  const [inativos, setInativos] = useState(false);
   const linhas = (dados ?? []).filter((c) =>
-    !filtro.trim() || contem(`${c.nome} ${c.whatsapp} ${c.endereco} ${c.origem}`, filtro));
+    (inativos || c.ativo !== false) &&
+    (!filtro.trim() || contem(`${c.nome} ${c.whatsapp} ${c.endereco} ${c.origem}`, filtro)));
 
   return (
     <>
       <div className="barra">
         <button className="primario" onClick={() => setEdit({})}>+ Cliente</button>
         <Busca valor={filtro} onMudar={setFiltro} dica="Pesquisar cliente" />
+        <label className="caixa"><input type="checkbox" checked={inativos} onChange={(e) => setInativos(e.target.checked)} /> Mostrar inativos</label>
       </div>
       <Erro msg={erro} />
       {dados && !linhas.length && <Vazio>{filtro.trim() ? `Nada encontrado para "${filtro.trim()}".` : 'Nenhum cliente cadastrado ainda.'}</Vazio>}
       <div className="grade-obj">
         {linhas.map((c) => (
-          <Objeto key={c.id} titulo={c.nome} onClick={() => setEdit({ ...c })}>
+          <Objeto key={c.id} titulo={c.nome} inativo={c.ativo === false} cor={c.restricao ? 'vermelho' : undefined} onClick={() => setEdit({ ...c })}>
+            {c.restricao && <small style={{ color: 'var(--vermelho)' }}>⚠ {c.restricao}</small>}
             <small>{c.whatsapp || 'sem WhatsApp'}</small>
             <small>{c.endereco || 'sem endereço'}</small>
             {c.origem && <small>Origem: {c.origem}</small>}
@@ -32,10 +36,16 @@ export function Clientes() {
 
 function FormCliente({ cliente, onFechar, onSalvar }: { cliente: any; onFechar: () => void; onSalvar: () => void }) {
   const novo = !cliente.id;
-  const [c, setC] = useState({ nome: '', whatsapp: '', cep: '', endereco: '', email: '', cpf_cnpj: '', origem: '', ...cliente });
+  const [c, setC] = useState({ nome: '', whatsapp: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade_uf: '', email: '', cpf_cnpj: '', origem: '', ativo: true, restricao: '', ...cliente });
   const [erro, setErro] = useState('');
   const [buscandoCep, setBuscandoCep] = useState(false);
   const mudar = (campo: string, valor: string) => setC((x: any) => ({ ...x, [campo]: valor }));
+
+  // Monta o endereço completo a partir dos campos separados
+  function montarEndereco(campos: typeof c) {
+    return [campos.logradouro, campos.numero, campos.complemento, campos.bairro, campos.cidade_uf]
+      .map((s) => String(s ?? '').trim()).filter(Boolean).join(', ');
+  }
 
   async function buscarCep(cep: string) {
     const digits = cep.replace(/\D/g, '');
@@ -45,8 +55,13 @@ function FormCliente({ cliente, onFechar, onSalvar }: { cliente: any; onFechar: 
       const r = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
       const d = await r.json();
       if (d.erro) { setErro('CEP não encontrado.'); return; }
-      const endereco = [d.logradouro, d.bairro, d.localidade + (d.uf ? `/${d.uf}` : '')].filter(Boolean).join(', ');
-      setC((x: any) => ({ ...x, cep: digits.replace(/(\d{5})(\d{3})/, '$1-$2'), endereco }));
+      setC((x: any) => ({
+        ...x,
+        cep: digits.replace(/(\d{5})(\d{3})/, '$1-$2'),
+        logradouro: d.logradouro ?? x.logradouro,
+        bairro: d.bairro ?? x.bairro,
+        cidade_uf: d.localidade ? `${d.localidade}${d.uf ? `/${d.uf}` : ''}` : x.cidade_uf,
+      }));
       setErro('');
     } catch { setErro('Não consegui buscar o CEP agora. Digite o endereço manualmente.'); }
     finally { setBuscandoCep(false); }
@@ -56,7 +71,9 @@ function FormCliente({ cliente, onFechar, onSalvar }: { cliente: any; onFechar: 
     e.preventDefault();
     if (!c.nome.trim()) return setErro('Informe o nome do cliente.');
     try {
-      const corpo = { nome: c.nome.trim(), whatsapp: c.whatsapp, endereco: c.endereco, email: c.email, cpf_cnpj: c.cpf_cnpj, origem: c.origem };
+      const endereco = montarEndereco(c) || (c.endereco ?? '');
+      const corpo: any = { nome: c.nome.trim(), whatsapp: c.whatsapp, endereco, email: c.email, cpf_cnpj: c.cpf_cnpj, origem: c.origem };
+      if (!novo) { corpo.ativo = c.ativo; corpo.restricao = c.restricao; }
       await api(novo ? '/clientes' : `/clientes/${cliente.id}`, corpo, novo ? 'POST' : 'PUT');
       onSalvar();
     } catch (err: any) { setErro(err.message); }
@@ -82,12 +99,30 @@ function FormCliente({ cliente, onFechar, onSalvar }: { cliente: any; onFechar: 
               }} style={{ flex: 1 }} />
             {buscandoCep && <span style={{ alignSelf: 'center', color: 'var(--suave)' }}>Buscando…</span>}
           </div>
-          <small>Digite o CEP para preencher o endereço automaticamente</small>
+          <small>Digite o CEP para preencher automaticamente</small>
         </label>
 
-        <label className="campo"><span>Endereço de entrega</span>
-          <input value={c.endereco} placeholder="Rua, número, bairro, cidade"
-            onChange={(e) => mudar('endereco', e.target.value)} /></label>
+        <label className="campo"><span>Rua / Logradouro</span>
+          <input value={c.logradouro} placeholder="Ex: Rua das Flores"
+            onChange={(e) => mudar('logradouro', e.target.value)} /></label>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '.75rem' }}>
+          <label className="campo"><span>Número</span>
+            <input value={c.numero} placeholder="Ex: 123"
+              onChange={(e) => mudar('numero', e.target.value)} /></label>
+          <label className="campo"><span>Complemento (opcional)</span>
+            <input value={c.complemento} placeholder="Ex: Ap. 2, Bloco B"
+              onChange={(e) => mudar('complemento', e.target.value)} /></label>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.75rem' }}>
+          <label className="campo"><span>Bairro</span>
+            <input value={c.bairro} placeholder="Ex: Marco"
+              onChange={(e) => mudar('bairro', e.target.value)} /></label>
+          <label className="campo"><span>Cidade / Estado</span>
+            <input value={c.cidade_uf} placeholder="Ex: Belém/PA"
+              onChange={(e) => mudar('cidade_uf', e.target.value)} /></label>
+        </div>
 
         <label className="campo"><span>E-mail (opcional)</span>
           <input type="email" value={c.email} onChange={(e) => mudar('email', e.target.value)} /></label>
@@ -106,8 +141,24 @@ function FormCliente({ cliente, onFechar, onSalvar }: { cliente: any; onFechar: 
           </div>
         </div>
 
+        {!novo && (
+          <label className="campo"><span>Restrição / observação de alerta <span style={{ color: 'var(--vermelho)' }}>⚠</span></span>
+            <textarea rows={2} placeholder="Ex: mau pagador, alérgico não declarado…"
+              value={c.restricao} onChange={(e) => mudar('restricao', e.target.value)} />
+            <small>Se preenchida, o cartão do cliente ficará vermelho como aviso.</small>
+          </label>
+        )}
+
         <Erro msg={erro} />
-        <footer><button type="submit" className="primario">Salvar</button></footer>
+        <footer>
+          {!novo && (
+            <button type="button" className="fantasma" onClick={() => setC((x: any) => ({ ...x, ativo: !x.ativo }))}
+              style={{ color: c.ativo ? 'var(--vermelho)' : undefined }}>
+              {c.ativo ? 'Desativar cliente' : 'Reativar cliente'}
+            </button>
+          )}
+          <button type="submit" className="primario">Salvar</button>
+        </footer>
       </form>
     </Modal>
   );

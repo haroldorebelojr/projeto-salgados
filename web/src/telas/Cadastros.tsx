@@ -130,6 +130,7 @@ function EditarReceita({ receita, onFechar, onSalvar }: { receita: any; onFechar
 
 const CAMPOS_PRODUTO: CampoDef[] = [
   { chave: 'nome', rotulo: 'Sabor', obrigatorio: true },
+  { chave: 'tipo', rotulo: 'Tipo de produto', tipo: 'select', obrigatorio: true, opcoes: [['salgado', 'Salgado'], ['bebida', 'Bebida'], ['doce', 'Doce'], ['outro', 'Outro']] },
   { chave: 'categoria', rotulo: 'Categoria', tipo: 'select', obrigatorio: true, opcoes: [['padrao', 'Padrão'], ['nobre', 'Nobre']] },
   { chave: 'tamanho', rotulo: 'Tamanho', tipo: 'select', obrigatorio: true, opcoes: [['P', 'P (12 g)'], ['M', 'M (20 g)'], ['G', 'G (100 g)']] },
   { chave: 'peso_g', rotulo: 'Peso modelado (g)', tipo: 'numero', obrigatorio: true },

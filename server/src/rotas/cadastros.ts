@@ -279,7 +279,7 @@ export async function registrarCadastros(app: FastifyInstance) {
   app.put('/api/receitas/:id', { preHandler: exigir('gestor') }, (req) => salvarReceita(req, Number((req.params as Corpo).id)));
 
   // ---------- Produtos e fichas técnicas ----------
-  crud(app, 'produtos', 'produto', ['nome', 'categoria', 'tamanho', 'peso_g', 'formato', 'bico', 'validade_dias',
+  crud(app, 'produtos', 'produto', ['nome', 'tipo', 'categoria', 'tamanho', 'peso_g', 'formato', 'bico', 'validade_dias',
     'alergenico', 'ordem_recheio', 'codigo', 'descricao', 'ativo'], {
     depois: async (id, corpo, ctx) => {
       if (corpo.foto === undefined) return;

@@ -65,7 +65,7 @@ export async function registrarVendas(app: FastifyInstance) {
     const id = Number((req.params as Corpo).id);
     const b = req.body as Corpo;
     const campos: Corpo = {};
-    for (const k of ['nome', 'whatsapp', 'endereco', 'email', 'cpf_cnpj', 'origem']) {
+    for (const k of ['nome', 'whatsapp', 'endereco', 'email', 'cpf_cnpj', 'origem', 'ativo', 'restricao']) {
       if (b[k] !== undefined) campos[k] = k === 'nome' ? String(b[k]).trim() : b[k];
     }
     const cols = Object.keys(campos);
@@ -80,16 +80,18 @@ export async function registrarVendas(app: FastifyInstance) {
 
   // ---------------------------------------------------------------- Pedidos
 
-  // Lista com filtros opcionais: data (ISO date) e situacao.
+  // Lista com filtros opcionais: data (ISO date), data_inicio+data_fim (range) e situacao.
   app.get('/api/pedidos', { preHandler: exigir('gestor', 'expedicao', 'producao') }, async (req) => {
     const qs = req.query as Corpo;
     const rows = await q(
       `${SQL_PEDIDO}
        where ($1::date is null or p.entrega_em::date = $1::date)
          and ($2::text is null or p.situacao = $2)
+         and ($3::date is null or p.entrega_em::date >= $3::date)
+         and ($4::date is null or p.entrega_em::date <= $4::date)
        group by p.id, c.id
        order by p.entrega_em, p.id`,
-      [qs.data || null, qs.situacao || null]);
+      [qs.data || null, qs.situacao || null, qs.data_inicio || null, qs.data_fim || null]);
     if (ehGestor(req)) return rows;
     return rows.map(({ valor_total, sinal, sinal_forma, sinal_pago_em, taxa_entrega, ...r }: any) => r);
   });
@@ -114,13 +116,15 @@ export async function registrarVendas(app: FastifyInstance) {
     return tx(async (c) => {
       const valorTotal = itens.reduce((s, i) => s + i.quantidade * i.preco_unitario, 0);
       const taxaEntrega = Number(b.taxa_entrega) || 0;
-      const sinal = b.sinal != null ? Number(b.sinal) : Math.round((valorTotal + taxaEntrega) * 0.5 * 100) / 100;
+      const desconto = Number(b.desconto) || 0;
+      const totalFinal = Math.max(0, valorTotal - desconto + taxaEntrega);
+      const sinal = b.sinal != null ? Number(b.sinal) : Math.round(totalFinal * 0.5 * 100) / 100;
       const { rows: [p] } = await c.query(
         `insert into pedido (cliente_id, canal, entrega_em, forma, pagamento, observacao,
-                             valor_total, taxa_entrega, sinal, criado_por)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *`,
+                             valor_total, taxa_entrega, desconto, sinal, criado_por)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *`,
         [b.cliente_id ?? null, b.canal ?? 'direto', b.entrega_em, b.forma,
-         b.pagamento ?? '', b.observacao ?? '', valorTotal, taxaEntrega, sinal, req.usuario!.id]);
+         b.pagamento ?? '', b.observacao ?? '', valorTotal, taxaEntrega, desconto, sinal, req.usuario!.id]);
       for (const it of itens) {
         await c.query(
           'insert into pedido_item (pedido_id, produto_id, quantidade, preco_unitario) values ($1,$2,$3,$4)',
@@ -135,7 +139,7 @@ export async function registrarVendas(app: FastifyInstance) {
     const id = Number((req.params as Corpo).id);
     const b = req.body as Corpo;
     const campos: Corpo = {};
-    for (const k of ['canal', 'entrega_em', 'forma', 'pagamento', 'observacao', 'taxa_entrega']) {
+    for (const k of ['canal', 'entrega_em', 'forma', 'pagamento', 'observacao', 'taxa_entrega', 'desconto']) {
       if (b[k] !== undefined) campos[k] = b[k];
     }
     if (!Object.keys(campos).length) return reply.code(400).send({ erro: 'Nenhum campo para alterar.' });
