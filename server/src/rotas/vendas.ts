@@ -81,18 +81,29 @@ export async function registrarVendas(app: FastifyInstance) {
 
   // ---------------------------------------------------------------- Pedidos
 
-  // Lista com filtros opcionais: data (ISO date), data_inicio+data_fim (range) e situacao.
+  // Lista com filtros opcionais: data, data_inicio+data_fim, situacao.
+  // proximos=N: próximos N pedidos não cancelados a partir de agora, por urgência.
   app.get('/api/pedidos', { preHandler: exigir('gestor', 'expedicao', 'producao') }, async (req) => {
     const qs = req.query as Corpo;
+    const proximos = qs.proximos ? Math.max(1, Math.min(100, Number(qs.proximos) || 10)) : null;
     const rows = await q(
-      `${SQL_PEDIDO}
-       where ($1::date is null or p.entrega_em::date = $1::date)
-         and ($2::text is null or p.situacao = $2)
-         and ($3::date is null or p.entrega_em::date >= $3::date)
-         and ($4::date is null or p.entrega_em::date <= $4::date)
-       group by p.id, c.id
-       order by p.entrega_em, p.id`,
-      [qs.data || null, qs.situacao || null, qs.data_inicio || null, qs.data_fim || null]);
+      proximos
+        ? `${SQL_PEDIDO}
+           where p.situacao not in ('cancelado','expedido')
+             and p.entrega_em >= now() - interval '2 hours'
+           group by p.id, c.id
+           order by
+             case p.situacao when 'aguardando_pagamento' then 0 else 1 end,
+             p.entrega_em, p.id
+           limit $1`
+        : `${SQL_PEDIDO}
+           where ($1::date is null or p.entrega_em::date = $1::date)
+             and ($2::text is null or p.situacao = $2)
+             and ($3::date is null or p.entrega_em::date >= $3::date)
+             and ($4::date is null or p.entrega_em::date <= $4::date)
+           group by p.id, c.id
+           order by p.entrega_em, p.id`,
+      proximos ? [proximos] : [qs.data || null, qs.situacao || null, qs.data_inicio || null, qs.data_fim || null]);
     if (ehGestor(req)) return rows;
     return rows.map(({ valor_total, sinal, sinal_forma, sinal_pago_em, taxa_entrega, ...r }: any) => r);
   });

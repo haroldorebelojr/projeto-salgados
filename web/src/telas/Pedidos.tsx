@@ -18,7 +18,7 @@ const ROTULO_PROXIMA: Record<string, string> = {
   confirmado: 'Confirmar pedido', em_preparo: 'Iniciar preparo', expedido: 'Marcar como expedido',
 };
 
-type Periodo = 'dia' | 'semana' | '15' | 'mes';
+type Periodo = 'proximos' | 'dia' | 'semana' | '15' | 'mes';
 
 function calcularRange(ref: string, periodo: Periodo): { inicio: string; fim: string } {
   const d = new Date(ref + 'T00:00:00');
@@ -41,38 +41,42 @@ function calcularRange(ref: string, periodo: Periodo): { inicio: string; fim: st
 
 export function Pedidos({ gestor }: { gestor: boolean }) {
   const [data, setData] = useState(() => new Date().toISOString().slice(0, 10));
-  const [periodo, setPeriodo] = useState<Periodo>('dia');
+  const [periodo, setPeriodo] = useState<Periodo>('proximos');
   const [situacao, setSituacao] = useState('');
   const [filtro, setFiltro] = useState('');
   const [aberto, setAberto] = useState<any>(null);
   const [novo, setNovo] = useState(false);
 
-  const { inicio, fim } = calcularRange(data, periodo);
-  const url = periodo === 'dia'
-    ? `/pedidos?data=${data}${situacao ? `&situacao=${situacao}` : ''}`
-    : `/pedidos?data_inicio=${inicio}&data_fim=${fim}${situacao ? `&situacao=${situacao}` : ''}`;
+  const { inicio, fim } = calcularRange(data, periodo === 'proximos' ? 'dia' : periodo);
+  const url = periodo === 'proximos'
+    ? `/pedidos?proximos=10${situacao ? `&situacao=${situacao}` : ''}`
+    : periodo === 'dia'
+      ? `/pedidos?data=${data}${situacao ? `&situacao=${situacao}` : ''}`
+      : `/pedidos?data_inicio=${inicio}&data_fim=${fim}${situacao ? `&situacao=${situacao}` : ''}`;
   const { dados, erro, recarregar } = useDados<any[]>(url);
 
   const linhas = (dados ?? []).filter((p) =>
     !filtro.trim() || contem(`${p.cliente_nome ?? ''} ${p.itens?.map((i: any) => i.produto_nome).join(' ')}`, filtro));
 
-  const LABEL_PERIODO: Record<Periodo, string> = { dia: 'Hoje', semana: 'Semana', '15': '15 dias', mes: 'Mês' };
+  const LABEL_PERIODO: Record<Periodo, string> = { proximos: 'Próximos 10', dia: 'Hoje', semana: 'Semana', '15': '15 dias', mes: 'Mês' };
 
   return (
     <>
       <div className="barra">
         {gestor && <button className="primario" onClick={() => setNovo(true)}>+ Pedido</button>}
-        <div style={{ display: 'flex', gap: '.3rem' }}>
-          {(['dia', 'semana', '15', 'mes'] as Periodo[]).map((p) => (
+        <div style={{ display: 'flex', gap: '.3rem', flexWrap: 'wrap' }}>
+          {(['proximos', 'dia', 'semana', '15', 'mes'] as Periodo[]).map((p) => (
             <button key={p} className={periodo === p ? 'marcado' : 'fantasma'} style={{ minHeight: 44, padding: '0 .6rem', fontSize: '.85rem' }}
               onClick={() => setPeriodo(p)}>{LABEL_PERIODO[p]}</button>
           ))}
         </div>
         {periodo === 'dia'
           ? <input type="date" value={data} onChange={(e) => setData(e.target.value)} style={{ width: 'auto', minHeight: 52 }} aria-label="Data" />
-          : <span style={{ alignSelf: 'center', fontSize: '.9rem', color: 'var(--suave)' }}>
-              {inicio === fim ? inicio : `${inicio} → ${fim}`}
-            </span>
+          : periodo !== 'proximos'
+            ? <span style={{ alignSelf: 'center', fontSize: '.9rem', color: 'var(--suave)' }}>
+                {inicio === fim ? inicio : `${inicio} → ${fim}`}
+              </span>
+            : null
         }
         <select value={situacao} onChange={(e) => setSituacao(e.target.value)}
           style={{ width: 'auto', minHeight: 52 }} aria-label="Situação">
@@ -82,7 +86,7 @@ export function Pedidos({ gestor }: { gestor: boolean }) {
         <Busca valor={filtro} onMudar={setFiltro} dica="Pesquisar cliente ou salgado" />
       </div>
       <Erro msg={erro} />
-      {dados && !linhas.length && <Vazio>Nenhum pedido no período{filtro ? ` com "${filtro}"` : ''}.</Vazio>}
+      {dados && !linhas.length && <Vazio>{periodo === 'proximos' ? 'Nenhum pedido pendente.' : `Nenhum pedido no período${filtro ? ` com "${filtro}"` : ''}.`}</Vazio>}
       <div className="grade-obj">
         {linhas.map((p) => (
           <Objeto key={p.id} titulo={p.cliente_nome ?? 'Sem cliente'} sub={`GPA-${String(p.id).padStart(5, '0')}`} onClick={() => setAberto(p)}
