@@ -18,10 +18,11 @@ async function notificarCliente(tipo: 'confirmado' | 'expedido', pedidoId: numbe
       'select p.*, c.nome as cliente_nome, c.whatsapp as cliente_whatsapp from pedido p left join cliente c on c.id = p.cliente_id where p.id = $1',
       [pedidoId], cx);
     if (!p?.cliente_whatsapp) return;
-    const data = new Date(p.entrega_em).toLocaleDateString('pt-BR');
+    const data = new Date(p.entrega_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const ref = `GPA-${String(pedidoId).padStart(5, '0')}`;
     const mensagem = tipo === 'confirmado'
-      ? `Olá ${p.cliente_nome}! Seu pedido está confirmado para entrega em ${data}. Valor: R$ ${Number(p.valor_total).toFixed(2).replace('.', ',')}. Aguardamos você! 😊`
-      : `Olá ${p.cliente_nome}! Seu pedido saiu para entrega. Em breve chega até você. Bom proveito! 🥟`;
+      ? `Olá ${p.cliente_nome}! Seu pedido ${ref} está confirmado para ${data}. Valor: R$ ${Number(p.valor_total).toFixed(2).replace('.', ',')}. Guarde este número para consultar o status. Aguardamos você! 😊`
+      : `Olá ${p.cliente_nome}! Seu pedido ${ref} saiu para entrega. Em breve chega até você. Bom proveito! 🥟`;
     await fetch(webhook, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Salgados-Token': par.n8n_token ?? '' },

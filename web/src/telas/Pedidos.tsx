@@ -84,7 +84,7 @@ export function Pedidos({ gestor }: { gestor: boolean }) {
       {dados && !linhas.length && <Vazio>Nenhum pedido no período{filtro ? ` com "${filtro}"` : ''}.</Vazio>}
       <div className="grade-obj">
         {linhas.map((p) => (
-          <Objeto key={p.id} titulo={p.cliente_nome ?? 'Sem cliente'} onClick={() => setAberto(p)}
+          <Objeto key={p.id} titulo={p.cliente_nome ?? 'Sem cliente'} sub={`GPA-${String(p.id).padStart(5, '0')}`} onClick={() => setAberto(p)}
             cor={p.situacao === 'cancelado' ? 'vermelho' : p.situacao === 'aguardando_pagamento' ? 'amarelo' : undefined}>
             <Selo cor={COR_SIT[p.situacao as Situacao]}>{NOME_SIT[p.situacao as Situacao]}</Selo>
             <small>{p.forma === 'frito' ? '🔥 Frito' : '❄ Congelado'} · {new Date(p.entrega_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small>
@@ -104,36 +104,60 @@ export function Pedidos({ gestor }: { gestor: boolean }) {
 
 // ---------------------------------------------------------------- Detalhe e ações do pedido
 
+type AcaoPendente = { texto: string; executar: () => Promise<void> };
+
 function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
   pedido: any; gestor: boolean; onFechar: () => void; onAtualizar: (p: any) => void;
 }) {
   const [erro, setErro] = useState('');
   const [aguarda, setAguarda] = useState(false);
+  const [sucesso, setSucesso] = useState('');
+  const [acao, setAcao] = useState<AcaoPendente | null>(null);
   const proxima = PROXIMA[pedido.situacao as Situacao];
 
-  async function avancar() {
+  // Sempre re-busca o pedido completo (com itens e cliente) após qualquer ação.
+  async function recarregarPedido() {
+    const atualizado = await api(`/pedidos/${pedido.id}`);
+    onAtualizar(atualizado);
+  }
+
+  async function executarAcao(fn: () => Promise<string>) {
+    setAcao(null);
+    setAguarda(true);
+    setErro('');
+    try {
+      const msg = await fn();
+      await recarregarPedido();
+      setSucesso(msg);
+      setTimeout(() => setSucesso(''), 3000);
+    } catch (e: any) { setErro(e.message); } finally { setAguarda(false); }
+  }
+
+  function pedirConfirmacao(texto: string, fn: () => Promise<string>) {
+    setAcao({ texto, executar: () => executarAcao(fn) });
+  }
+
+  function avancar() {
     if (!proxima) return;
-    setAguarda(true);
-    try {
-      const p = await api(`/pedidos/${pedido.id}/situacao`, { situacao: proxima }, 'PUT');
-      onAtualizar(p);
-    } catch (e: any) { setErro(e.message); } finally { setAguarda(false); }
+    pedirConfirmacao(
+      `${ROTULO_PROXIMA[proxima]}?`,
+      async () => { await api(`/pedidos/${pedido.id}/situacao`, { situacao: proxima }, 'PUT'); return `Pedido movido para: ${NOME_SIT[proxima]}`; }
+    );
   }
 
-  async function cancelar() {
-    if (!confirm('Cancelar este pedido?')) return;
-    try {
-      const p = await api(`/pedidos/${pedido.id}/situacao`, { situacao: 'cancelado' }, 'PUT');
-      onAtualizar(p);
-    } catch (e: any) { setErro(e.message); }
+  function cancelar() {
+    pedirConfirmacao(
+      'Cancelar este pedido? Essa ação não pode ser desfeita.',
+      async () => { await api(`/pedidos/${pedido.id}/situacao`, { situacao: 'cancelado' }, 'PUT'); return 'Pedido cancelado.'; }
+    );
   }
 
-  async function pagarSinal(forma: 'pix' | 'cartao') {
-    setAguarda(true);
-    try {
-      const p = await api(`/pedidos/${pedido.id}/sinal`, { forma });
-      onAtualizar(p);
-    } catch (e: any) { setErro(e.message); } finally { setAguarda(false); }
+  function pagarSinal(forma: 'pix' | 'cartao') {
+    const rotulo = forma === 'pix' ? 'Pix' : 'Cartão';
+    pedirConfirmacao(
+      `Confirmar recebimento do sinal via ${rotulo}?`,
+      async () => { await api(`/pedidos/${pedido.id}/sinal`, { forma }); return `Sinal registrado via ${rotulo}.`; }
+    );
   }
 
   async function geocodificar() {
@@ -146,15 +170,38 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
 
   const total = gestor ? Math.max(0, Number(pedido.valor_total) - Number(pedido.desconto ?? 0) + Number(pedido.taxa_entrega)) : null;
   const sinalPago = !!pedido.sinal_pago_em;
+  const refNum = String(pedido.id).padStart(5, '0');
 
   return (
-    <Modal titulo={`Pedido #${pedido.id} — ${pedido.cliente_nome ?? 'Sem cliente'}`} onFechar={onFechar} largo>
+    <Modal titulo={`Pedido GPA-${refNum}`} onFechar={onFechar} largo>
       <div className="pilha">
+
+        {/* Número de referência em destaque */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '1.4rem', fontWeight: 700, letterSpacing: '.05em' }}>GPA-{refNum}</span>
+          <Selo cor={COR_SIT[pedido.situacao as Situacao]}>{NOME_SIT[pedido.situacao as Situacao]}</Selo>
+          <span style={{ color: 'var(--suave)', fontSize: '.9rem' }}>{pedido.cliente_nome ?? 'Sem cliente'}</span>
+        </div>
+
+        {/* Caixa de confirmação de ação */}
+        {acao && (
+          <div style={{ background: '#fff3cd', border: '1px solid #ffc107', borderRadius: '.5rem', padding: '.75rem 1rem' }}>
+            <p style={{ margin: '0 0 .6rem', fontWeight: 600 }}>{acao.texto}</p>
+            <div style={{ display: 'flex', gap: '.5rem' }}>
+              <button className="primario" style={{ minHeight: 44 }} onClick={acao.executar} disabled={aguarda}>Confirmar</button>
+              <button className="fantasma" style={{ minHeight: 44 }} onClick={() => setAcao(null)}>Cancelar</button>
+            </div>
+          </div>
+        )}
+
+        {/* Feedback de sucesso */}
+        {sucesso && <p style={{ background: '#d1fae5', border: '1px solid #6ee7b7', borderRadius: '.5rem', padding: '.6rem 1rem', margin: 0, color: '#065f46', fontWeight: 600 }}>{sucesso}</p>}
+
         <div className="grade duas">
-          <p><strong>Situação:</strong> <Selo cor={COR_SIT[pedido.situacao as Situacao]}>{NOME_SIT[pedido.situacao as Situacao]}</Selo></p>
           <p><strong>Entrega:</strong> {new Date(pedido.entrega_em).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
           <p><strong>Forma:</strong> {pedido.forma === 'frito' ? '🔥 Entrega frito' : '❄ Entrega congelado'}</p>
           <p><strong>Canal:</strong> {pedido.canal}</p>
+          {pedido.cliente_whatsapp && <p><strong>WhatsApp:</strong> {pedido.cliente_whatsapp}</p>}
         </div>
 
         <h3>Itens</h3>
