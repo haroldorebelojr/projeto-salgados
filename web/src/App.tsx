@@ -71,6 +71,7 @@ const NOME_PERFIL: Record<Perfil, string> = { gestor: 'Gestor', producao: 'Produ
 export function App() {
   const [usuario, setUsuario] = useState<Usuario | null | undefined>(undefined);
   const [tela, setTela] = useState<Tela>('hoje');
+  const [grupoAberto, setGrupoAberto] = useState(0);
   // Modo cozinha: tudo maior e mais espaçado, para tocar com a mão suja, de luva ou com o nó do dedo. A tela não apaga.
   const [cozinha, setCozinha] = useState<boolean | null>(() => { const g = guardado('modo-cozinha'); return g == null ? null : g === '1'; });
   const [ouvido, setOuvido] = useState('');
@@ -108,22 +109,20 @@ export function App() {
     return () => window.removeEventListener('sessao-expirada', expirou);
   }, []);
 
+  useEffect(() => {
+    if (!usuario) return;
+    const grupos = GRUPOS[usuario.perfil];
+    const idx = grupos.findIndex((g) => g.itens.includes(tela));
+    if (idx >= 0) setGrupoAberto(idx);
+  }, [tela, usuario]);
 
   if (usuario === undefined) return null;
-  if (!usuario) return <Login onEntrar={(u) => { setUsuario(u); setTela('hoje'); }} />;
+  if (!usuario) return <Login onEntrar={(u) => { setUsuario(u); setTela('hoje'); setGrupoAberto(0); }} />;
 
   const menu = MENU.filter((m) => m.perfis.includes(usuario.perfil));
   const atual = menu.find((m) => m.id === tela) ?? menu[0];
   const sair = () => api('/auth/sair', {}).finally(() => setUsuario(null));
   const grupos = GRUPOS[usuario.perfil];
-  const [grupoAberto, setGrupoAberto] = useState<number>(() => {
-    const idx = grupos.findIndex((g) => g.itens.includes(tela));
-    return idx >= 0 ? idx : 0;
-  });
-  useEffect(() => {
-    const idx = grupos.findIndex((g) => g.itens.includes(tela));
-    if (idx >= 0) setGrupoAberto(idx);
-  }, [tela]);
   const itensGrupoAtivo = (grupos[grupoAberto]?.itens ?? [])
     .map((id) => menu.find((m) => m.id === id)).filter(Boolean) as typeof menu;
 
