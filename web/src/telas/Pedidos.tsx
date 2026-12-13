@@ -236,19 +236,6 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
           <span style={{ color: 'var(--suave)', fontSize: '.9rem' }}>{pedido.cliente_nome ?? 'Sem cliente'}</span>
         </div>
 
-        {/* Caixa de confirmação de ação */}
-        {acao && (
-          <div style={{ background: '#fff3cd', border: '1px solid #ffc107', borderRadius: '.5rem', padding: '.75rem 1rem' }}>
-            <p style={{ margin: '0 0 .6rem', fontWeight: 600 }}>{acao.texto}</p>
-            <div style={{ display: 'flex', gap: '.5rem' }}>
-              <button className="primario" style={{ minHeight: 44 }} onClick={acao.executar} disabled={aguarda}>Confirmar</button>
-              <button className="fantasma" style={{ minHeight: 44 }} onClick={() => setAcao(null)}>Cancelar</button>
-            </div>
-          </div>
-        )}
-
-        {/* Feedback de sucesso */}
-        {sucesso && <p style={{ background: '#d1fae5', border: '1px solid #6ee7b7', borderRadius: '.5rem', padding: '.6rem 1rem', margin: 0, color: '#065f46', fontWeight: 600 }}>{sucesso}</p>}
 
         <div className="grade duas">
           <p><strong>Entrega:</strong> {new Date(pedido.entrega_em).toLocaleString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}</p>
@@ -327,6 +314,19 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
             <button className="fantasma" style={{ color: 'var(--vermelho)' }} onClick={cancelar}>Cancelar pedido</button>
           )}
         </footer>
+
+        {/* Caixa de confirmação — aparece abaixo dos botões */}
+        {acao && (
+          <div style={{ background: '#fff3cd', border: '1px solid #ffc107', borderRadius: '.5rem', padding: '.75rem 1rem' }}>
+            <p style={{ margin: '0 0 .6rem', fontWeight: 600 }}>{acao.texto}</p>
+            <div style={{ display: 'flex', gap: '.5rem' }}>
+              <button className="primario" style={{ minHeight: 44 }} onClick={acao.executar} disabled={aguarda}>Confirmar</button>
+              <button className="fantasma" style={{ minHeight: 44 }} onClick={() => setAcao(null)}>Cancelar</button>
+            </div>
+          </div>
+        )}
+        {sucesso && <p style={{ background: '#d1fae5', border: '1px solid #6ee7b7', borderRadius: '.5rem', padding: '.6rem 1rem', margin: 0, color: '#065f46', fontWeight: 600 }}>{sucesso}</p>}
+
       </div>
     </Modal>
   );
