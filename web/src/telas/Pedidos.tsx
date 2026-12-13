@@ -417,22 +417,38 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                 </div>
               ) : (
                 <>
-                  <Busca valor={buscaCliente} onMudar={setBuscaCliente} dica="Pesquisar por nome ou telefone" />
-                  <div style={{ maxHeight: '14rem', overflowY: 'auto', marginTop: '.25rem' }}>
-                    <button type="button" className={'escolha' + (!clienteId && buscaCliente === '' ? ' sim' : '')}
-                      style={{ width: '100%', textAlign: 'left' }} onClick={() => setClienteId('')}>
-                      — Sem cliente (balcão) —
-                    </button>
-                    {(clientes ?? [])
-                      .filter((c: any) => c.ativo !== false && (!buscaCliente.trim() || contem(`${c.nome} ${c.whatsapp}`, buscaCliente)))
-                      .slice(0, 20)
-                      .map((c: any) => (
-                        <button key={c.id} type="button" className="escolha" style={{ width: '100%', textAlign: 'left' }}
-                          onClick={() => { setClienteId(String(c.id)); setBuscaCliente(''); }}>
-                          <span><strong>{c.nome}</strong><small>{c.whatsapp ? mascaraTelefone(c.whatsapp) : 'sem WhatsApp'}</small></span>
-                        </button>
-                      ))}
-                  </div>
+                  <Busca valor={buscaCliente} onMudar={setBuscaCliente} dica="Digite o nome ou telefone do cliente…" />
+                  {buscaCliente.trim().length >= 2 ? (
+                    <div style={{ maxHeight: '16rem', overflowY: 'auto', marginTop: '.25rem', border: '1px solid var(--linha)', borderRadius: 10, background: '#fff' }}>
+                      <button type="button" className="escolha" style={{ width: '100%', textAlign: 'left' }}
+                        onClick={() => { setClienteId(''); setBuscaCliente(''); }}>
+                        — Sem cliente (balcão) —
+                      </button>
+                      {(clientes ?? [])
+                        .filter((c: any) => c.ativo !== false && contem(`${c.nome} ${c.whatsapp}`, buscaCliente))
+                        .slice(0, 15)
+                        .map((c: any) => (
+                          <button key={c.id} type="button" className="escolha" style={{ width: '100%', textAlign: 'left' }}
+                            onClick={() => { setClienteId(String(c.id)); setBuscaCliente(''); }}>
+                            <span><strong>{c.nome}</strong><small>{c.whatsapp ? mascaraTelefone(c.whatsapp) : 'sem WhatsApp'}</small></span>
+                          </button>
+                        ))}
+                      {(clientes ?? []).filter((c: any) => c.ativo !== false && contem(`${c.nome} ${c.whatsapp}`, buscaCliente)).length === 0 && (
+                        <p style={{ padding: '.75rem 1rem', color: 'var(--suave)', fontSize: '.9rem', margin: 0 }}>Nenhum cliente encontrado.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <p style={{ color: 'var(--suave)', fontSize: '.88rem', margin: 0 }}>
+                      {(clientes ?? []).length > 0
+                        ? `${(clientes ?? []).length} clientes cadastrados — digite para buscar`
+                        : 'Nenhum cliente cadastrado ainda.'}
+                      {' · '}
+                      <button type="button" className="fantasma" style={{ minHeight: 'auto', padding: '0', fontSize: 'inherit', display: 'inline' }}
+                        onClick={() => { setClienteId(''); setBuscaCliente(''); }}>
+                        Continuar sem cliente (balcão)
+                      </button>
+                    </p>
+                  )}
                 </>
               )}
             </div>
