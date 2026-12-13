@@ -270,6 +270,14 @@ export async function registrarVendas(app: FastifyInstance) {
       if (!pedido) return reply.code(404).send({ erro: 'Pedido não encontrado.' });
       if (!['confirmado', 'em_preparo'].includes(pedido.situacao))
         return reply.code(400).send({ erro: 'Pedido não está em preparo.' });
+      // Regra: só pode iniciar preparo dentro de 24h antes da entrega
+      if (pedido.situacao === 'confirmado' && etapa === 'separando') {
+        const msAteEntrega = new Date(pedido.entrega_em).getTime() - Date.now();
+        if (msAteEntrega > 24 * 60 * 60 * 1000) {
+          const horas = Math.ceil(msAteEntrega / 3600000);
+          return reply.code(400).send({ erro: `Preparo só pode começar dentro de 24h antes da entrega. Faltam ${horas}h.` });
+        }
+      }
       // Ao iniciar separação, avança situacao para em_preparo
       const novaSituacao = pedido.situacao === 'confirmado' ? 'em_preparo' : pedido.situacao;
       const [p] = await q(

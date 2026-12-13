@@ -484,9 +484,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                           </button>
                         ))}
                       </div>
-                    ) : (
-                      <p style={{ color: 'var(--suave)', fontSize: '.88rem', margin: '.25rem 0 0' }}>Nenhum cliente encontrado para "{buscaCliente}".</p>
-                    );
+                    ) : null;
                   })()}
                   <div style={{ display: 'flex', gap: '.5rem', marginTop: '.5rem', flexWrap: 'wrap' }}>
                     <button type="button" className="fantasma" style={{ flex: 1 }}
