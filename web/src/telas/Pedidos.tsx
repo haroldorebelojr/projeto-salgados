@@ -453,10 +453,10 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                 </div>
               ) : (
                 <>
-                  <Busca valor={buscaCliente} onMudar={(v) => { setBuscaCliente(v); setCadastrandoCliente(false); }} dica="Digite o nome ou telefone do cliente…" />
-                  {buscaCliente.trim().length >= 2 ? (() => {
+                  <Busca valor={buscaCliente} onMudar={(v) => { setBuscaCliente(v); setCadastrandoCliente(false); }} dica="Buscar cliente por nome ou telefone…" />
+                  {buscaCliente.trim().length >= 2 && (() => {
                     const encontrados = (clientes ?? []).filter((c: any) => c.ativo !== false && contem(`${c.nome} ${c.whatsapp}`, buscaCliente));
-                    return (
+                    return encontrados.length > 0 ? (
                       <div style={{ marginTop: '.25rem', border: '1px solid var(--linha)', borderRadius: 10, background: '#fff', overflow: 'hidden' }}>
                         {encontrados.slice(0, 15).map((c: any) => (
                           <button key={c.id} type="button" className="escolha" style={{ width: '100%', textAlign: 'left', borderRadius: 0, borderBottom: '1px solid var(--linha)' }}
@@ -464,34 +464,21 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                             <span><strong>{c.nome}</strong><small>{c.whatsapp ? mascaraTelefone(c.whatsapp) : 'sem WhatsApp'}{c.endereco ? ` · ${c.endereco}` : ''}</small></span>
                           </button>
                         ))}
-                        {encontrados.length === 0 ? (
-                          <div style={{ padding: '.75rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap' }}>
-                            <span style={{ color: 'var(--suave)', fontSize: '.9rem' }}>Nenhum cliente encontrado.</span>
-                            <button type="button" className="primario" style={{ minHeight: 40, fontSize: '.88rem' }}
-                              onClick={() => { setNovoNome(buscaCliente.trim()); setCadastrandoCliente(true); }}>
-                              + Cadastrar "{buscaCliente.trim()}"
-                            </button>
-                          </div>
-                        ) : (
-                          <button type="button" className="fantasma" style={{ width: '100%', minHeight: 44, fontSize: '.85rem', borderRadius: 0 }}
-                            onClick={() => { setNovoNome(buscaCliente.trim()); setCadastrandoCliente(true); }}>
-                            + Cadastrar novo cliente
-                          </button>
-                        )}
                       </div>
+                    ) : (
+                      <p style={{ color: 'var(--suave)', fontSize: '.88rem', margin: '.25rem 0 0' }}>Nenhum cliente encontrado para "{buscaCliente}".</p>
                     );
-                  })() : (
-                    <p style={{ color: 'var(--suave)', fontSize: '.88rem', margin: 0 }}>
-                      {(clientes ?? []).length > 0
-                        ? `${(clientes ?? []).length} clientes — digite para buscar`
-                        : 'Nenhum cliente cadastrado.'}
-                      {' · '}
-                      <button type="button" className="fantasma" style={{ minHeight: 'auto', padding: 0, fontSize: 'inherit', display: 'inline' }}
-                        onClick={() => { setClienteId(''); setBuscaCliente(''); }}>
-                        Sem cliente (balcão)
-                      </button>
-                    </p>
-                  )}
+                  })()}
+                  <div style={{ display: 'flex', gap: '.5rem', marginTop: '.5rem', flexWrap: 'wrap' }}>
+                    <button type="button" className="fantasma" style={{ flex: 1 }}
+                      onClick={() => { setClienteId(''); setBuscaCliente(''); }}>
+                      🛒 Sem cliente (balcão)
+                    </button>
+                    <button type="button" className="primario" style={{ flex: 1 }}
+                      onClick={() => { setNovoNome(buscaCliente.trim()); setCadastrandoCliente(true); }}>
+                      + Cadastrar novo cliente
+                    </button>
+                  </div>
                 </>
               )}
             </div>
