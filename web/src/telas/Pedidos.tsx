@@ -319,6 +319,12 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
   const [tipoAtivo, setTipoAtivo] = useState('salgado');
   const [grupoAberto, setGrupoAberto] = useState<string | null>(null);
   const [filtroItens, setFiltroItens] = useState('');
+  const [cadastrandoCliente, setCadastrandoCliente] = useState(false);
+  const [novoNome, setNovoNome] = useState('');
+  const [novoWhatsapp, setNovoWhatsapp] = useState('');
+  const [novoEndereco, setNovoEndereco] = useState('');
+  const [erroCliente, setErroCliente] = useState('');
+  const [salvandoCliente, setSalvandoCliente] = useState(false);
 
   // Produtos ativos com ficha
   const produtosAtivos = (produtos ?? []).filter((p) => p.ativo && p.ficha);
@@ -366,6 +372,18 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
     definirQtd(produto, Math.ceil(n / 10) * 10);
   }
 
+  async function salvarNovoCliente() {
+    if (!novoNome.trim()) return;
+    setSalvandoCliente(true); setErroCliente('');
+    try {
+      const c = await api<any>('/clientes', { nome: novoNome.trim(), whatsapp: novoWhatsapp.trim() || null, endereco: novoEndereco.trim() || null });
+      setClienteId(String(c.id));
+      setCadastrandoCliente(false);
+      setBuscaCliente('');
+    } catch (e: any) { setErroCliente(e.message); }
+    finally { setSalvandoCliente(false); }
+  }
+
   function atualizarItem(id: number, parte: Partial<{ quantidade: number; preco: number }>) {
     setItens(itens.map((i) => i.produto_id === id ? { ...i, ...parte } : i));
   }
@@ -411,41 +429,66 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
             <div className="campo">
               <span>Cliente</span>
               {clienteId ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                  <span style={{ flex: 1 }}>{(clientes ?? []).find((c: any) => String(c.id) === clienteId)?.nome}</span>
-                  <button type="button" className="fantasma" aria-label="Remover cliente" onClick={() => { setClienteId(''); setBuscaCliente(''); }}>✕</button>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', background: 'var(--verde-f)', border: '1px solid #86efac', borderRadius: 10, padding: '.6rem .8rem' }}>
+                  <span style={{ flex: 1, fontWeight: 600 }}>✓ {(clientes ?? []).find((c: any) => String(c.id) === clienteId)?.nome}</span>
+                  <button type="button" className="fantasma" aria-label="Remover cliente" onClick={() => { setClienteId(''); setBuscaCliente(''); setCadastrandoCliente(false); }}>✕ Trocar</button>
+                </div>
+              ) : cadastrandoCliente ? (
+                <div className="pilha" style={{ background: 'var(--fundo)', border: '1px solid var(--linha)', borderRadius: 10, padding: '.9rem' }}>
+                  <strong style={{ fontSize: '.95rem' }}>Novo cliente</strong>
+                  <label className="campo"><span>Nome *</span>
+                    <input type="text" value={novoNome} onChange={(e) => setNovoNome(e.target.value)} autoFocus placeholder="Nome completo" />
+                  </label>
+                  <label className="campo"><span>WhatsApp</span>
+                    <input type="tel" value={novoWhatsapp} onChange={(e) => setNovoWhatsapp(mascaraTelefone(e.target.value))} placeholder="(91) 9 0000-0000" inputMode="tel" />
+                  </label>
+                  <label className="campo"><span>Endereço de entrega</span>
+                    <input type="text" value={novoEndereco} onChange={(e) => setNovoEndereco(e.target.value)} placeholder="Rua, número, bairro" />
+                  </label>
+                  {erroCliente && <p style={{ color: 'var(--vermelho)', fontSize: '.88rem', margin: 0 }}>{erroCliente}</p>}
+                  <div style={{ display: 'flex', gap: '.5rem' }}>
+                    <button type="button" className="primario" style={{ flex: 1 }} onClick={salvarNovoCliente} disabled={salvandoCliente || !novoNome.trim()}>Cadastrar e usar</button>
+                    <button type="button" className="fantasma" onClick={() => { setCadastrandoCliente(false); setErroCliente(''); }}>Cancelar</button>
+                  </div>
                 </div>
               ) : (
                 <>
-                  <Busca valor={buscaCliente} onMudar={setBuscaCliente} dica="Digite o nome ou telefone do cliente…" />
-                  {buscaCliente.trim().length >= 2 ? (
-                    <div style={{ maxHeight: '16rem', overflowY: 'auto', marginTop: '.25rem', border: '1px solid var(--linha)', borderRadius: 10, background: '#fff' }}>
-                      <button type="button" className="escolha" style={{ width: '100%', textAlign: 'left' }}
-                        onClick={() => { setClienteId(''); setBuscaCliente(''); }}>
-                        — Sem cliente (balcão) —
-                      </button>
-                      {(clientes ?? [])
-                        .filter((c: any) => c.ativo !== false && contem(`${c.nome} ${c.whatsapp}`, buscaCliente))
-                        .slice(0, 15)
-                        .map((c: any) => (
-                          <button key={c.id} type="button" className="escolha" style={{ width: '100%', textAlign: 'left' }}
+                  <Busca valor={buscaCliente} onMudar={(v) => { setBuscaCliente(v); setCadastrandoCliente(false); }} dica="Digite o nome ou telefone do cliente…" />
+                  {buscaCliente.trim().length >= 2 ? (() => {
+                    const encontrados = (clientes ?? []).filter((c: any) => c.ativo !== false && contem(`${c.nome} ${c.whatsapp}`, buscaCliente));
+                    return (
+                      <div style={{ marginTop: '.25rem', border: '1px solid var(--linha)', borderRadius: 10, background: '#fff', overflow: 'hidden' }}>
+                        {encontrados.slice(0, 15).map((c: any) => (
+                          <button key={c.id} type="button" className="escolha" style={{ width: '100%', textAlign: 'left', borderRadius: 0, borderBottom: '1px solid var(--linha)' }}
                             onClick={() => { setClienteId(String(c.id)); setBuscaCliente(''); }}>
-                            <span><strong>{c.nome}</strong><small>{c.whatsapp ? mascaraTelefone(c.whatsapp) : 'sem WhatsApp'}</small></span>
+                            <span><strong>{c.nome}</strong><small>{c.whatsapp ? mascaraTelefone(c.whatsapp) : 'sem WhatsApp'}{c.endereco ? ` · ${c.endereco}` : ''}</small></span>
                           </button>
                         ))}
-                      {(clientes ?? []).filter((c: any) => c.ativo !== false && contem(`${c.nome} ${c.whatsapp}`, buscaCliente)).length === 0 && (
-                        <p style={{ padding: '.75rem 1rem', color: 'var(--suave)', fontSize: '.9rem', margin: 0 }}>Nenhum cliente encontrado.</p>
-                      )}
-                    </div>
-                  ) : (
+                        {encontrados.length === 0 ? (
+                          <div style={{ padding: '.75rem 1rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '.5rem', flexWrap: 'wrap' }}>
+                            <span style={{ color: 'var(--suave)', fontSize: '.9rem' }}>Nenhum cliente encontrado.</span>
+                            <button type="button" className="primario" style={{ minHeight: 40, fontSize: '.88rem' }}
+                              onClick={() => { setNovoNome(buscaCliente.trim()); setCadastrandoCliente(true); }}>
+                              + Cadastrar "{buscaCliente.trim()}"
+                            </button>
+                          </div>
+                        ) : (
+                          <button type="button" className="fantasma" style={{ width: '100%', minHeight: 44, fontSize: '.85rem', borderRadius: 0 }}
+                            onClick={() => { setNovoNome(buscaCliente.trim()); setCadastrandoCliente(true); }}>
+                            + Cadastrar novo cliente
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })() : (
                     <p style={{ color: 'var(--suave)', fontSize: '.88rem', margin: 0 }}>
                       {(clientes ?? []).length > 0
-                        ? `${(clientes ?? []).length} clientes cadastrados — digite para buscar`
-                        : 'Nenhum cliente cadastrado ainda.'}
+                        ? `${(clientes ?? []).length} clientes — digite para buscar`
+                        : 'Nenhum cliente cadastrado.'}
                       {' · '}
-                      <button type="button" className="fantasma" style={{ minHeight: 'auto', padding: '0', fontSize: 'inherit', display: 'inline' }}
+                      <button type="button" className="fantasma" style={{ minHeight: 'auto', padding: 0, fontSize: 'inherit', display: 'inline' }}
                         onClick={() => { setClienteId(''); setBuscaCliente(''); }}>
-                        Continuar sem cliente (balcão)
+                        Sem cliente (balcão)
                       </button>
                     </p>
                   )}
