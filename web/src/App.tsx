@@ -116,34 +116,44 @@ export function App() {
   const atual = menu.find((m) => m.id === tela) ?? menu[0];
   const sair = () => api('/auth/sair', {}).finally(() => setUsuario(null));
   const grupos = GRUPOS[usuario.perfil];
+  const [grupoAberto, setGrupoAberto] = useState<number>(() => {
+    const idx = grupos.findIndex((g) => g.itens.includes(tela));
+    return idx >= 0 ? idx : 0;
+  });
+  useEffect(() => {
+    const idx = grupos.findIndex((g) => g.itens.includes(tela));
+    if (idx >= 0) setGrupoAberto(idx);
+  }, [tela]);
+  const itensGrupoAtivo = (grupos[grupoAberto]?.itens ?? [])
+    .map((id) => menu.find((m) => m.id === id)).filter(Boolean) as typeof menu;
 
   return (
     <div className="app">
       <nav className="menu" aria-label="Menu principal">
-        <div className="marca"><img src={icone} alt="" width="28" height="28" /><span>Grão Pará</span></div>
-        <div className="itens">
-          {grupos.map((grupo) => {
-            const itensGrupo = grupo.itens
-              .map((id) => menu.find((m) => m.id === id))
-              .filter(Boolean) as typeof menu;
-            if (!itensGrupo.length) return null;
-            return (
-              <div key={grupo.rotulo} className="menu-grupo">
-                <span className="menu-grupo-label">{grupo.rotulo}</span>
-                {itensGrupo.map((m) => (
-                  <button key={m.id} className={atual.id === m.id ? 'ativo' : ''} onClick={() => setTela(m.id)}>
-                    <span className="icone" aria-hidden="true">{m.icone}</span><span>{m.rotulo}</span>
-                  </button>
-                ))}
-              </div>
-            );
-          })}
+        <div className="menu-topo">
+          <div className="marca"><img src={icone} alt="" width="24" height="24" /><span>Grão Pará</span></div>
+          <div className="menu-grupos">
+            {grupos.map((grupo, i) => (
+              <button key={grupo.rotulo}
+                className={'menu-grupo-btn' + (i === grupoAberto ? ' ativo' : '')}
+                onClick={() => setGrupoAberto(i)}>
+                {grupo.rotulo}
+              </button>
+            ))}
+          </div>
+          <div className="quem">
+            <strong>{usuario.nome.split(' ')[0]}</strong>
+            <button className="fantasma" onClick={() => { setCozinha(!cozinhaLigada); guardar('modo-cozinha', cozinhaLigada ? '0' : '1'); }} aria-pressed={cozinhaLigada}>
+              {cozinhaLigada ? '🍳 On' : '🍳'}</button>
+            <button className="fantasma" onClick={sair}>Sair</button>
+          </div>
         </div>
-        <div className="quem">
-          <strong>{usuario.nome}</strong><small>{NOME_PERFIL[usuario.perfil]}</small>
-          <button className="fantasma" onClick={() => { setCozinha(!cozinhaLigada); guardar('modo-cozinha', cozinhaLigada ? '0' : '1'); }} aria-pressed={cozinhaLigada}>
-            {cozinhaLigada ? '🍳 Cozinha: ligado' : '🍳 Modo cozinha'}</button>
-          <button className="fantasma" onClick={sair}>Sair</button>
+        <div className="menu-itens-linha">
+          {itensGrupoAtivo.map((m) => (
+            <button key={m.id} className={atual.id === m.id ? 'ativo' : ''} onClick={() => setTela(m.id)}>
+              <span className="icone" aria-hidden="true">{m.icone}</span><span>{m.rotulo}</span>
+            </button>
+          ))}
         </div>
       </nav>
       <main>

@@ -50,24 +50,25 @@ input.curto { width: 6.5rem; text-align: right; }
 .campo .qtd-campo { display: flex; } .campo .qtd-campo input { flex: 1; width: auto; }
 .com-unidade { display: inline-flex; align-items: center; gap: .35rem; white-space: nowrap; color: var(--suave); }
 
-/* Estrutura: barra superior + conteúdo abaixo */
+/* Estrutura: barra superior (2 linhas) + conteúdo abaixo */
 .app { display: flex; flex-direction: column; min-height: 100vh; }
-.menu { background: #1c1917; color: #e7e0d8; padding: 0 .75rem; display: flex; flex-direction: row; align-items: center; gap: .4rem; position: sticky; top: 0; z-index: 10; min-height: 48px; }
-.marca { display: flex; align-items: center; gap: .4rem; font-weight: 800; color: #fff; font-size: .95rem; flex-shrink: 0; padding-right: .6rem; border-right: 1px solid #292524; white-space: nowrap; }
-.menu .itens { display: flex; flex-direction: row; align-items: center; gap: 0; flex: 1; overflow-x: auto; scrollbar-width: none; }
-.menu .itens::-webkit-scrollbar { display: none; }
-.menu-grupo { display: flex; flex-direction: row; align-items: center; gap: 1px; padding-right: .4rem; margin-right: .3rem; border-right: 1px solid #292524; }
-.menu-grupo:last-child { border-right: none; padding-right: 0; margin-right: 0; }
-.menu-grupo-label { display: none; }
-.menu .itens button { border: 0; background: transparent; color: #c8bfb5; min-height: 36px; padding: 0 .5rem; border-radius: 6px; font-size: .82rem; gap: .3rem; white-space: nowrap; flex-shrink: 0; }
-.menu .itens button:hover { background: #292524; color: #fff; }
-.menu .itens button.ativo { background: var(--marca); color: #fff; font-weight: 600; }
-.icone { font-size: .95rem; }
-.quem { display: flex; align-items: center; gap: .2rem; flex-shrink: 0; padding-left: .6rem; border-left: 1px solid #292524; }
-.quem strong { color: #e7e0d8; font-size: .82rem; white-space: nowrap; }
-.quem small { display: none; }
-.quem button { min-height: 30px; padding: .1rem .45rem; color: #a8a29e; font-size: .78rem; border-radius: 5px; white-space: nowrap; }
+.menu { background: #1c1917; color: #e7e0d8; position: sticky; top: 0; z-index: 10; }
+.menu-topo { display: flex; align-items: center; gap: .5rem; padding: 0 .75rem; min-height: 44px; }
+.marca { display: flex; align-items: center; gap: .4rem; font-weight: 800; color: #fff; font-size: .92rem; flex-shrink: 0; padding-right: .6rem; border-right: 1px solid #3a3330; white-space: nowrap; }
+.menu-grupos { display: flex; align-items: center; gap: .2rem; flex: 1; }
+.menu-grupo-btn { border: 0; background: transparent; color: #a8a29e; min-height: 32px; padding: 0 .7rem; border-radius: 6px; font-size: .82rem; white-space: nowrap; }
+.menu-grupo-btn:hover { background: #292524; color: #e7e0d8; }
+.menu-grupo-btn.ativo { color: #fff; background: #2e2a27; font-weight: 600; }
+.quem { display: flex; align-items: center; gap: .15rem; flex-shrink: 0; padding-left: .6rem; border-left: 1px solid #3a3330; }
+.quem strong { color: #c8bfb5; font-size: .8rem; white-space: nowrap; padding: 0 .3rem; }
+.quem button { min-height: 28px; padding: 0 .4rem; color: #78716c; font-size: .76rem; border-radius: 5px; white-space: nowrap; }
 .quem button:hover { background: #292524; color: #fff; }
+.menu-itens-linha { display: flex; align-items: center; gap: 2px; padding: .2rem .75rem; background: #15110f; overflow-x: auto; scrollbar-width: none; }
+.menu-itens-linha::-webkit-scrollbar { display: none; }
+.menu-itens-linha button { border: 0; background: transparent; color: #c8bfb5; min-height: 34px; padding: 0 .6rem; border-radius: 6px; font-size: .84rem; gap: .35rem; white-space: nowrap; flex-shrink: 0; }
+.menu-itens-linha button:hover { background: #1c1917; color: #fff; }
+.menu-itens-linha button.ativo { background: var(--marca); color: #fff; font-weight: 600; }
+.icone { font-size: .92rem; }
 main { padding: 1.5rem; max-width: 1150px; width: 100%; min-width: 0; }
 .topo { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
 .so-celular { display: none; }
@@ -136,13 +137,12 @@ tr.inativo td { color: #a39686; }
 .teclado button { min-height: 60px; font-size: 1.3rem; }
 
 @media (max-width: 820px) {
-  .app { display: block; padding-bottom: 76px; }
-  .menu { position: fixed; inset: auto 0 0 0; height: auto; min-height: 0; flex-direction: row; padding: .3rem; border-top: 1px solid #292524; z-index: 10; }
-  .marca, .quem { display: none; }
-  .menu-grupo { border-right: none; padding-right: 0; margin-right: 0; }
-  .menu .itens { display: flex; overflow-x: auto; width: 100%; gap: .2rem; scrollbar-width: none; }
-  .menu .itens button { flex: 1 0 auto; flex-direction: column; gap: 0; font-size: .7rem; min-width: 72px; padding: .3rem .5rem; justify-content: center; white-space: nowrap; }
-  .icone { font-size: 1.15rem; }
+  .app { display: block; padding-bottom: 80px; }
+  .menu { position: fixed; inset: auto 0 0 0; }
+  .menu-topo { display: none; }
+  .menu-itens-linha { padding: .3rem .4rem; gap: .15rem; background: #1c1917; border-top: 1px solid #292524; }
+  .menu-itens-linha button { flex: 1 0 auto; flex-direction: column; gap: 0; font-size: .68rem; min-width: 60px; padding: .3rem .3rem; justify-content: center; }
+  .icone { font-size: 1.2rem; }
   main { padding: 1rem; }
   .so-celular { display: inline-flex; }
   .linha-item { flex-wrap: wrap; }
@@ -211,8 +211,9 @@ html.cozinha body { color: #1c130e; }
 html.cozinha small { color: #4a3d33; }
 html.cozinha button, html.cozinha .botao, html.cozinha input, html.cozinha select { min-height: 68px; }
 html.cozinha .barra { gap: 1rem; }
-html.cozinha .menu { min-height: 56px; }
-html.cozinha .menu .itens button { min-height: 44px; font-size: .88rem; }
+html.cozinha .menu-topo { min-height: 52px; }
+html.cozinha .menu-grupo-btn { min-height: 40px; font-size: .88rem; }
+html.cozinha .menu-itens-linha button { min-height: 42px; font-size: .9rem; }
 html.cozinha .abas button { min-height: 72px; }
 html.cozinha .grade-obj { gap: 1.2rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
 html.cozinha .grade-obj.largo { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
@@ -225,7 +226,7 @@ html.cozinha .linha-item { gap: .9rem; margin-bottom: .3rem; }
 html.cozinha .voz-botao { width: 100px; height: 100px; }
 html.cozinha .modal { width: min(680px, 100%); }
 html.cozinha .selo { font-size: .85rem; padding: .2rem .7rem; }
-@media (max-width: 820px) { html.cozinha .menu .itens button { min-height: 68px; min-width: 88px; } html.cozinha .app { padding-bottom: 104px; } }
+@media (max-width: 820px) { html.cozinha .menu-itens-linha button { min-height: 64px; min-width: 72px; } html.cozinha .app { padding-bottom: 104px; } }
 
 /* ---- Lista de compras em papel e mensagem de WhatsApp ---- */
 .folha { background: #fff; border: 1px solid var(--linha); border-radius: 10px; padding: 1.2rem; color: #000; }
