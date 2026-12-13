@@ -311,7 +311,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
     const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0);
     return d.toISOString().slice(0, 16);
   });
-  const [forma, setForma] = useState<'congelado' | 'frito'>('congelado');
+  const [forma, setForma] = useState<'congelado' | 'frito'>('frito');
   const [taxaEntrega, setTaxaEntrega] = useState(0);
   const [desconto, setDesconto] = useState(0);
   const [observacao, setObservacao] = useState('');
@@ -466,11 +466,11 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
               <input type="datetime-local" value={entregaEm} onChange={(e) => setEntregaEm(e.target.value)} required />
             </label>
             <div className="opcoes" role="radiogroup" aria-label="Forma de entrega">
-              <button type="button" role="radio" aria-checked={forma === 'congelado'} className={'opcao' + (forma === 'congelado' ? ' sim' : '')} onClick={() => setForma('congelado')}>
-                <strong>❄ Congelado</strong><small>Entregue congelado para fritar em casa</small>
-              </button>
               <button type="button" role="radio" aria-checked={forma === 'frito'} className={'opcao' + (forma === 'frito' ? ' sim' : '')} onClick={() => setForma('frito')}>
                 <strong>🔥 Frito</strong><small>Entregue já frito na hora</small>
+              </button>
+              <button type="button" role="radio" aria-checked={forma === 'congelado'} className={'opcao' + (forma === 'congelado' ? ' sim' : '')} onClick={() => setForma('congelado')}>
+                <strong>❄ Congelado</strong><small>Entregue congelado para fritar em casa</small>
               </button>
             </div>
             <footer>
