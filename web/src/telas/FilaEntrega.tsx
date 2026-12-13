@@ -287,6 +287,7 @@ function CardKanban({ pedido: p, onAtualizar }: { pedido: Pedido; onAtualizar: (
   const etapas = p.forma === 'frito' ? ETAPAS_FRITO : ETAPAS_CONGELADO;
   const idxAtual = p.preparo_etapa ? etapas.findIndex(e => e.id === p.preparo_etapa) : -1;
   const proxima = etapas[idxAtual + 1]?.id ?? null;
+  const anterior = idxAtual > 0 ? etapas[idxAtual - 1]?.id ?? null : null;
   const ref = `GPA-${String(p.id).padStart(5, '0')}`;
   const horaEntrega = new Date(p.entrega_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
@@ -351,21 +352,30 @@ function CardKanban({ pedido: p, onAtualizar }: { pedido: Pedido; onAtualizar: (
 
       <Erro msg={erro} />
 
-      {/* Botão de avanço */}
-      {p.preparo_etapa !== 'pronto' && proxima && (
-        <button className="primario" style={{ width: '100%', minHeight: '48px', fontSize: '.92rem',
-          background: p.forma === 'frito' && proxima === 'fritando' ? '#dc2626' : undefined,
-          borderColor: p.forma === 'frito' && proxima === 'fritando' ? '#dc2626' : undefined }}
-          disabled={carregando} onClick={() => avancar(proxima)}>
-          {etapas.find(e => e.id === proxima)?.icone}{' '}{etapas.find(e => e.id === proxima)?.rotulo}
-        </button>
-      )}
-      {p.preparo_etapa === 'pronto' && (
-        <button className="primario" style={{ width: '100%', minHeight: '48px', background: 'var(--verde)', borderColor: 'var(--verde)' }}
-          disabled={carregando} onClick={expedir}>
-          ✓ Expedir
-        </button>
-      )}
+      {/* Botões de ação */}
+      <div style={{ display: 'flex', gap: '.4rem' }}>
+        {anterior && (
+          <button className="fantasma" style={{ minHeight: '48px', fontSize: '.85rem', padding: '0 .75rem', border: '1px solid var(--linha)' }}
+            disabled={carregando} onClick={() => avancar(anterior)}
+            title="Voltar etapa">
+            ← {etapas.find(e => e.id === anterior)?.rotulo}
+          </button>
+        )}
+        {p.preparo_etapa !== 'pronto' && proxima && (
+          <button className="primario" style={{ flex: 1, minHeight: '48px', fontSize: '.92rem',
+            background: p.forma === 'frito' && proxima === 'fritando' ? '#dc2626' : undefined,
+            borderColor: p.forma === 'frito' && proxima === 'fritando' ? '#dc2626' : undefined }}
+            disabled={carregando} onClick={() => avancar(proxima)}>
+            {etapas.find(e => e.id === proxima)?.icone}{' '}{etapas.find(e => e.id === proxima)?.rotulo}
+          </button>
+        )}
+        {p.preparo_etapa === 'pronto' && (
+          <button className="primario" style={{ flex: 1, minHeight: '48px', background: 'var(--verde)', borderColor: 'var(--verde)' }}
+            disabled={carregando} onClick={expedir}>
+            ✓ Expedir
+          </button>
+        )}
+      </div>
     </div>
   );
 }
