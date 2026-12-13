@@ -34,7 +34,7 @@ export function Clientes() {
   );
 }
 
-function FormCliente({ cliente, onFechar, onSalvar }: { cliente: any; onFechar: () => void; onSalvar: () => void }) {
+export function FormCliente({ cliente, onFechar, onSalvar }: { cliente: any; onFechar: () => void; onSalvar: (criado?: any) => void }) {
   const novo = !cliente.id;
   // Se o cliente tem endereco antigo mas ainda não tem logradouro separado, usa o endereco como logradouro.
   const clienteBase = { nome: '', whatsapp: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade_uf: '', email: '', cpf_cnpj: '', origem: '', ativo: true, restricao: '' };
@@ -78,8 +78,8 @@ function FormCliente({ cliente, onFechar, onSalvar }: { cliente: any; onFechar: 
       const endereco = montarEndereco(c) || (c.endereco ?? '');
       const corpo: any = { nome: c.nome.trim(), whatsapp: c.whatsapp, endereco, email: c.email, cpf_cnpj: c.cpf_cnpj, origem: c.origem };
       if (!novo) { corpo.ativo = c.ativo; corpo.restricao = c.restricao; }
-      await api(novo ? '/clientes' : `/clientes/${cliente.id}`, corpo, novo ? 'POST' : 'PUT');
-      onSalvar();
+      const resultado = await api<any>(novo ? '/clientes' : `/clientes/${cliente.id}`, corpo, novo ? 'POST' : 'PUT');
+      onSalvar(resultado);
     } catch (err: any) { setErro(err.message); }
   }
 

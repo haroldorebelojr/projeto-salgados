@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, brl, Busca, contem, Erro, mascaraTelefone, Modal, Objeto, Passo, Selo, useDados, Vazio } from '../ui';
+import { FormCliente } from './Clientes';
 
 type Situacao = 'aguardando_pagamento' | 'confirmado' | 'em_preparo' | 'expedido' | 'cancelado';
 
@@ -318,17 +319,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
   const [grupoAberto, setGrupoAberto] = useState<string | null>(null);
   const [filtroItens, setFiltroItens] = useState('');
   const [cadastrandoCliente, setCadastrandoCliente] = useState(false);
-  const [novoNome, setNovoNome] = useState('');
-  const [novoWhatsapp, setNovoWhatsapp] = useState('');
-  const [novoCep, setNovoCep] = useState('');
-  const [novoRua, setNovoRua] = useState('');
-  const [novoBairro, setNovoBairro] = useState('');
-  const [novoCidade, setNovoCidade] = useState('');
-  const [novoNumero, setNovoNumero] = useState('');
-  const [novoComplemento, setNovoComplemento] = useState('');
-  const [buscandoCep, setBuscandoCep] = useState(false);
-  const [erroCliente, setErroCliente] = useState('');
-  const [salvandoCliente, setSalvandoCliente] = useState(false);
+  const [novoNomeInicial, setNovoNomeInicial] = useState('');
 
   // Produtos ativos com ficha
   const produtosAtivos = (produtos ?? []).filter((p) => p.ativo && p.ficha);
@@ -376,38 +367,6 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
     definirQtd(produto, Math.ceil(n / 10) * 10);
   }
 
-  async function buscarCep(cep: string) {
-    const digits = cep.replace(/\D/g, '');
-    if (digits.length !== 8) return;
-    setBuscandoCep(true);
-    try {
-      const r = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
-      const d = await r.json();
-      if (!d.erro) {
-        setNovoRua(d.logradouro ?? '');
-        setNovoBairro(d.bairro ?? '');
-        setNovoCidade(`${d.localidade}/${d.uf}`);
-      }
-    } catch { /* ignora falha de CEP */ }
-    finally { setBuscandoCep(false); }
-  }
-
-  async function salvarNovoCliente() {
-    if (!novoNome.trim()) return;
-    if (!novoNumero.trim()) { setErroCliente('Informe o número ou marque S/N (sem número).'); return; }
-    setSalvandoCliente(true); setErroCliente('');
-    try {
-      const partes = [novoRua, novoNumero, novoComplemento, novoBairro, novoCidade].filter(Boolean);
-      const endereco = partes.length ? partes.join(', ') : null;
-      const c = await api<any>('/clientes', { nome: novoNome.trim(), whatsapp: novoWhatsapp.trim() || null, endereco });
-      setClienteId(String(c.id));
-      setClienteSelecionado(true);
-      setCadastrandoCliente(false);
-      setBuscaCliente('');
-      recarregarClientes();
-    } catch (e: any) { setErroCliente(e.message); }
-    finally { setSalvandoCliente(false); }
-  }
 
   function atualizarItem(id: number, parte: Partial<{ quantidade: number; preco: number }>) {
     setItens(itens.map((i) => i.produto_id === id ? { ...i, ...parte } : i));
@@ -459,49 +418,19 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                   <button type="button" className="fantasma" aria-label="Remover cliente" onClick={() => { setClienteId(''); setClienteSelecionado(false); setBuscaCliente(''); setCadastrandoCliente(false); }}>✕ Trocar</button>
                 </div>
               ) : cadastrandoCliente ? (
-                <div className="pilha" style={{ background: 'var(--fundo)', border: '1px solid var(--linha)', borderRadius: 10, padding: '.9rem' }}>
-                  <strong style={{ fontSize: '.95rem' }}>Novo cliente</strong>
-                  <label className="campo"><span>Nome *</span>
-                    <input type="text" value={novoNome} onChange={(e) => setNovoNome(e.target.value)} autoFocus placeholder="Nome completo" />
-                  </label>
-                  <label className="campo"><span>WhatsApp</span>
-                    <input type="tel" value={novoWhatsapp} onChange={(e) => setNovoWhatsapp(mascaraTelefone(e.target.value))} placeholder="(91) 9 0000-0000" inputMode="tel" />
-                  </label>
-                  <div className="linha-campos">
-                    <label className="campo"><span>CEP</span>
-                      <input type="text" value={novoCep} inputMode="numeric" placeholder="00000-000" maxLength={9}
-                        onChange={(e) => { const v = e.target.value.replace(/\D/g,'').replace(/^(\d{5})(\d)/,'$1-$2'); setNovoCep(v); buscarCep(v); }}
-                      />
-                      {buscandoCep && <small>Buscando…</small>}
-                    </label>
-                    <label className="campo"><span>Rua / Logradouro</span>
-                      <input type="text" value={novoRua} onChange={(e) => setNovoRua(e.target.value)} placeholder="Preenchido pelo CEP" />
-                    </label>
-                  </div>
-                  <div className="linha-campos">
-                    <label className="campo" style={{ maxWidth: '10rem' }}><span>Número *</span>
-                      <input type="text" value={novoNumero} onChange={(e) => setNovoNumero(e.target.value)} placeholder="Ex: 123" inputMode="numeric" />
-                      <button type="button" className="fantasma" style={{ minHeight: 36, fontSize: '.82rem', padding: '0 .5rem', marginTop: '.2rem' }}
-                        onClick={() => setNovoNumero('S/N')}>S/N (sem número)</button>
-                    </label>
-                    <label className="campo"><span>Complemento</span>
-                      <input type="text" value={novoComplemento} onChange={(e) => setNovoComplemento(e.target.value)} placeholder="Apto, bloco, referência…" />
-                    </label>
-                  </div>
-                  <div className="linha-campos">
-                    <label className="campo"><span>Bairro</span>
-                      <input type="text" value={novoBairro} onChange={(e) => setNovoBairro(e.target.value)} />
-                    </label>
-                    <label className="campo"><span>Cidade/UF</span>
-                      <input type="text" value={novoCidade} onChange={(e) => setNovoCidade(e.target.value)} />
-                    </label>
-                  </div>
-                  {erroCliente && <p style={{ color: 'var(--vermelho)', fontSize: '.88rem', margin: 0 }}>{erroCliente}</p>}
-                  <div style={{ display: 'flex', gap: '.5rem' }}>
-                    <button type="button" className="primario" style={{ flex: 1 }} onClick={salvarNovoCliente} disabled={salvandoCliente || !novoNome.trim()}>Cadastrar e usar</button>
-                    <button type="button" className="fantasma" onClick={() => { setCadastrandoCliente(false); setErroCliente(''); }}>Cancelar</button>
-                  </div>
-                </div>
+                <FormCliente
+                  cliente={{ nome: novoNomeInicial }}
+                  onFechar={() => setCadastrandoCliente(false)}
+                  onSalvar={(criado) => {
+                    if (criado?.id) {
+                      setClienteId(String(criado.id));
+                      setClienteSelecionado(true);
+                      recarregarClientes();
+                    }
+                    setCadastrandoCliente(false);
+                    setBuscaCliente('');
+                  }}
+                />
               ) : (
                 <>
                   <Busca valor={buscaCliente} onMudar={(v) => { setBuscaCliente(v); setCadastrandoCliente(false); }} dica="Buscar cliente por nome ou telefone…" />
@@ -526,7 +455,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                       🛒 Sem cliente (balcão)
                     </button>
                     <button type="button" className="primario" style={{ flex: 1 }}
-                      onClick={() => { setNovoNome(buscaCliente.trim()); setCadastrandoCliente(true); }}>
+                      onClick={() => { setNovoNomeInicial(buscaCliente.trim()); setCadastrandoCliente(true); }}>
                       + Cadastrar novo cliente
                     </button>
                   </div>
