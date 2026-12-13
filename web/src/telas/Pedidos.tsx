@@ -3,6 +3,17 @@ import { createPortal } from 'react-dom';
 import { api, brl, Busca, contem, Erro, mascaraTelefone, Modal, Objeto, Passo, Selo, useDados, Vazio } from '../ui';
 import { FormCliente } from './Clientes';
 
+function IconePix({ size = 20 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <path d="M16 2 L22 8 L16 14 L10 8 Z" fill="currentColor"/>
+      <path d="M30 16 L24 22 L18 16 L24 10 Z" fill="currentColor"/>
+      <path d="M16 30 L10 24 L16 18 L22 24 Z" fill="currentColor"/>
+      <path d="M2 16 L8 10 L14 16 L8 22 Z" fill="currentColor"/>
+    </svg>
+  );
+}
+
 type Situacao = 'aguardando_pagamento' | 'confirmado' | 'em_preparo' | 'expedido' | 'cancelado';
 
 const COR_SIT: Record<Situacao, 'amarelo' | 'verde' | 'vermelho' | 'cinza'> = {
@@ -298,11 +309,11 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
                 </button>
               </div>
               <div style={{ display: 'flex', gap: '.5rem' }}>
-                <button className="primario" style={{ flex: 1, background: '#10b981', borderColor: '#10b981' }}
+                <button className="primario" style={{ flex: 1, background: '#32BCAD', borderColor: '#2aa898', color: '#fff' }}
                   onClick={() => pagarSinal('pix')} disabled={aguarda}>
-                  💚 Pix
+                  <IconePix size={18} /> Pix
                 </button>
-                <button className="primario" style={{ flex: 1, background: '#3b82f6', borderColor: '#3b82f6' }}
+                <button className="primario" style={{ flex: 1, background: '#3b82f6', borderColor: '#2563eb' }}
                   onClick={() => pagarSinal('cartao')} disabled={aguarda}>
                   💳 Cartão
                 </button>
