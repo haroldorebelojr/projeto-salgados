@@ -308,10 +308,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
   const [clienteSelecionado, setClienteSelecionado] = useState(false);
   const [buscaCliente, setBuscaCliente] = useState('');
   const [canal, setCanal] = useState('direto');
-  const [entregaEm, setEntregaEm] = useState(() => {
-    const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0);
-    return d.toISOString().slice(0, 16);
-  });
+  const [entregaEm, setEntregaEm] = useState('');
   const [forma, setForma] = useState<'congelado' | 'frito'>('frito');
   const [taxaEntrega, setTaxaEntrega] = useState(0);
   const [desconto, setDesconto] = useState(0);
@@ -548,11 +545,8 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
             </div>
             <label className="campo"><span>Data e hora de entrega / retirada *</span>
               <input type="datetime-local" value={entregaEm}
-                min={(() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })()}
+                min={(() => { const d = new Date(); d.setSeconds(0,0); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); })()}
                 onChange={(e) => setEntregaEm(e.target.value)} required />
-              {entregaEm && new Date(entregaEm) < new Date() && (
-                <small style={{ color: 'var(--vermelho)' }}>⚠ Data retroativa — escolha uma data futura</small>
-              )}
             </label>
             <div className="opcoes" role="radiogroup" aria-label="Forma de entrega">
               <button type="button" role="radio" aria-checked={forma === 'frito'} className={'opcao' + (forma === 'frito' ? ' sim' : '')} onClick={() => setForma('frito')}>
@@ -563,11 +557,19 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
               </button>
             </div>
             {(() => {
-              const dataFutura = !entregaEm || new Date(entregaEm) > new Date();
-              const podeAvancar = clienteSelecionado && dataFutura;
+              const dataPreenchida = !!entregaEm;
+              const dataFutura = dataPreenchida && (() => {
+                const [dp, tp] = entregaEm.split('T');
+                const [y, m, d] = dp.split('-').map(Number);
+                const [h, min] = tp.split(':').map(Number);
+                return new Date(y, m - 1, d, h, min) > new Date();
+              })();
+              const podeAvancar = clienteSelecionado && dataPreenchida && dataFutura;
               return (
                 <footer style={{ flexDirection: 'column', alignItems: 'stretch', gap: '.4rem' }}>
                   {!clienteSelecionado && <small style={{ color: 'var(--suave)', textAlign: 'center' }}>Escolha um cliente ou clique em "Sem cliente (balcão)"</small>}
+                  {clienteSelecionado && !dataPreenchida && <small style={{ color: 'var(--suave)', textAlign: 'center' }}>Informe a data e hora de entrega</small>}
+                  {dataPreenchida && !dataFutura && <small style={{ color: 'var(--vermelho)', textAlign: 'center' }}>⚠ Data retroativa — escolha uma data futura</small>}
                   <button className="primario" disabled={!podeAvancar} onClick={() => setPasso(2)}>Próximo →</button>
                 </footer>
               );
