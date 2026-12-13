@@ -305,6 +305,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
 
   // Dados do pedido
   const [clienteId, setClienteId] = useState('');
+  const [clienteSelecionado, setClienteSelecionado] = useState(false);
   const [buscaCliente, setBuscaCliente] = useState('');
   const [canal, setCanal] = useState('direto');
   const [entregaEm, setEntregaEm] = useState(() => {
@@ -378,6 +379,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
     try {
       const c = await api<any>('/clientes', { nome: novoNome.trim(), whatsapp: novoWhatsapp.trim() || null, endereco: novoEndereco.trim() || null });
       setClienteId(String(c.id));
+      setClienteSelecionado(true);
       setCadastrandoCliente(false);
       setBuscaCliente('');
     } catch (e: any) { setErroCliente(e.message); }
@@ -431,7 +433,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
               {clienteId ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', background: 'var(--verde-f)', border: '1px solid #86efac', borderRadius: 10, padding: '.6rem .8rem' }}>
                   <span style={{ flex: 1, fontWeight: 600 }}>✓ {(clientes ?? []).find((c: any) => String(c.id) === clienteId)?.nome}</span>
-                  <button type="button" className="fantasma" aria-label="Remover cliente" onClick={() => { setClienteId(''); setBuscaCliente(''); setCadastrandoCliente(false); }}>✕ Trocar</button>
+                  <button type="button" className="fantasma" aria-label="Remover cliente" onClick={() => { setClienteId(''); setClienteSelecionado(false); setBuscaCliente(''); setCadastrandoCliente(false); }}>✕ Trocar</button>
                 </div>
               ) : cadastrandoCliente ? (
                 <div className="pilha" style={{ background: 'var(--fundo)', border: '1px solid var(--linha)', borderRadius: 10, padding: '.9rem' }}>
@@ -460,7 +462,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                       <div style={{ marginTop: '.25rem', border: '1px solid var(--linha)', borderRadius: 10, background: '#fff', overflow: 'hidden' }}>
                         {encontrados.slice(0, 15).map((c: any) => (
                           <button key={c.id} type="button" className="escolha" style={{ width: '100%', textAlign: 'left', borderRadius: 0, borderBottom: '1px solid var(--linha)' }}
-                            onClick={() => { setClienteId(String(c.id)); setBuscaCliente(''); }}>
+                            onClick={() => { setClienteId(String(c.id)); setClienteSelecionado(true); setBuscaCliente(''); }}>
                             <span><strong>{c.nome}</strong><small>{c.whatsapp ? mascaraTelefone(c.whatsapp) : 'sem WhatsApp'}{c.endereco ? ` · ${c.endereco}` : ''}</small></span>
                           </button>
                         ))}
@@ -471,7 +473,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                   })()}
                   <div style={{ display: 'flex', gap: '.5rem', marginTop: '.5rem', flexWrap: 'wrap' }}>
                     <button type="button" className="fantasma" style={{ flex: 1 }}
-                      onClick={() => { setClienteId(''); setBuscaCliente(''); }}>
+                      onClick={() => { setClienteId(''); setClienteSelecionado(true); setBuscaCliente(''); }}>
                       🛒 Sem cliente (balcão)
                     </button>
                     <button type="button" className="primario" style={{ flex: 1 }}
@@ -493,7 +495,12 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
               </div>
             </div>
             <label className="campo"><span>Data e hora de entrega / retirada *</span>
-              <input type="datetime-local" value={entregaEm} onChange={(e) => setEntregaEm(e.target.value)} required />
+              <input type="datetime-local" value={entregaEm}
+                min={(() => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); })()}
+                onChange={(e) => setEntregaEm(e.target.value)} required />
+              {entregaEm && new Date(entregaEm) < new Date() && (
+                <small style={{ color: 'var(--vermelho)' }}>⚠ Data retroativa — escolha uma data futura</small>
+              )}
             </label>
             <div className="opcoes" role="radiogroup" aria-label="Forma de entrega">
               <button type="button" role="radio" aria-checked={forma === 'frito'} className={'opcao' + (forma === 'frito' ? ' sim' : '')} onClick={() => setForma('frito')}>
@@ -503,9 +510,16 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                 <strong>❄ Congelado</strong><small>Entregue congelado para fritar em casa</small>
               </button>
             </div>
-            <footer>
-              <button className="primario" onClick={() => setPasso(2)}>Próximo →</button>
-            </footer>
+            {(() => {
+              const dataFutura = !entregaEm || new Date(entregaEm) > new Date();
+              const podeAvancar = clienteSelecionado && dataFutura;
+              return (
+                <footer style={{ flexDirection: 'column', alignItems: 'stretch', gap: '.4rem' }}>
+                  {!clienteSelecionado && <small style={{ color: 'var(--suave)', textAlign: 'center' }}>Escolha um cliente ou clique em "Sem cliente (balcão)"</small>}
+                  <button className="primario" disabled={!podeAvancar} onClick={() => setPasso(2)}>Próximo →</button>
+                </footer>
+              );
+            })()}
           </div>
         )}
 
