@@ -323,7 +323,13 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
   const [cadastrandoCliente, setCadastrandoCliente] = useState(false);
   const [novoNome, setNovoNome] = useState('');
   const [novoWhatsapp, setNovoWhatsapp] = useState('');
-  const [novoEndereco, setNovoEndereco] = useState('');
+  const [novoCep, setNovoCep] = useState('');
+  const [novoRua, setNovoRua] = useState('');
+  const [novoBairro, setNovoBairro] = useState('');
+  const [novoCidade, setNovoCidade] = useState('');
+  const [novoNumero, setNovoNumero] = useState('');
+  const [novoComplemento, setNovoComplemento] = useState('');
+  const [buscandoCep, setBuscandoCep] = useState(false);
   const [erroCliente, setErroCliente] = useState('');
   const [salvandoCliente, setSalvandoCliente] = useState(false);
 
@@ -373,11 +379,30 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
     definirQtd(produto, Math.ceil(n / 10) * 10);
   }
 
+  async function buscarCep(cep: string) {
+    const digits = cep.replace(/\D/g, '');
+    if (digits.length !== 8) return;
+    setBuscandoCep(true);
+    try {
+      const r = await fetch(`https://viacep.com.br/ws/${digits}/json/`);
+      const d = await r.json();
+      if (!d.erro) {
+        setNovoRua(d.logradouro ?? '');
+        setNovoBairro(d.bairro ?? '');
+        setNovoCidade(`${d.localidade}/${d.uf}`);
+      }
+    } catch { /* ignora falha de CEP */ }
+    finally { setBuscandoCep(false); }
+  }
+
   async function salvarNovoCliente() {
     if (!novoNome.trim()) return;
+    if (!novoNumero.trim()) { setErroCliente('Informe o número ou marque S/N (sem número).'); return; }
     setSalvandoCliente(true); setErroCliente('');
     try {
-      const c = await api<any>('/clientes', { nome: novoNome.trim(), whatsapp: novoWhatsapp.trim() || null, endereco: novoEndereco.trim() || null });
+      const partes = [novoRua, novoNumero, novoComplemento, novoBairro, novoCidade].filter(Boolean);
+      const endereco = partes.length ? partes.join(', ') : null;
+      const c = await api<any>('/clientes', { nome: novoNome.trim(), whatsapp: novoWhatsapp.trim() || null, endereco });
       setClienteId(String(c.id));
       setClienteSelecionado(true);
       setCadastrandoCliente(false);
@@ -444,9 +469,35 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                   <label className="campo"><span>WhatsApp</span>
                     <input type="tel" value={novoWhatsapp} onChange={(e) => setNovoWhatsapp(mascaraTelefone(e.target.value))} placeholder="(91) 9 0000-0000" inputMode="tel" />
                   </label>
-                  <label className="campo"><span>Endereço de entrega</span>
-                    <input type="text" value={novoEndereco} onChange={(e) => setNovoEndereco(e.target.value)} placeholder="Rua, número, bairro" />
-                  </label>
+                  <div className="linha-campos">
+                    <label className="campo"><span>CEP</span>
+                      <input type="text" value={novoCep} inputMode="numeric" placeholder="00000-000" maxLength={9}
+                        onChange={(e) => { const v = e.target.value.replace(/\D/g,'').replace(/^(\d{5})(\d)/,'$1-$2'); setNovoCep(v); buscarCep(v); }}
+                      />
+                      {buscandoCep && <small>Buscando…</small>}
+                    </label>
+                    <label className="campo"><span>Rua / Logradouro</span>
+                      <input type="text" value={novoRua} onChange={(e) => setNovoRua(e.target.value)} placeholder="Preenchido pelo CEP" />
+                    </label>
+                  </div>
+                  <div className="linha-campos">
+                    <label className="campo" style={{ maxWidth: '10rem' }}><span>Número *</span>
+                      <input type="text" value={novoNumero} onChange={(e) => setNovoNumero(e.target.value)} placeholder="Ex: 123" inputMode="numeric" />
+                      <button type="button" className="fantasma" style={{ minHeight: 36, fontSize: '.82rem', padding: '0 .5rem', marginTop: '.2rem' }}
+                        onClick={() => setNovoNumero('S/N')}>S/N (sem número)</button>
+                    </label>
+                    <label className="campo"><span>Complemento</span>
+                      <input type="text" value={novoComplemento} onChange={(e) => setNovoComplemento(e.target.value)} placeholder="Apto, bloco, referência…" />
+                    </label>
+                  </div>
+                  <div className="linha-campos">
+                    <label className="campo"><span>Bairro</span>
+                      <input type="text" value={novoBairro} onChange={(e) => setNovoBairro(e.target.value)} />
+                    </label>
+                    <label className="campo"><span>Cidade/UF</span>
+                      <input type="text" value={novoCidade} onChange={(e) => setNovoCidade(e.target.value)} />
+                    </label>
+                  </div>
                   {erroCliente && <p style={{ color: 'var(--vermelho)', fontSize: '.88rem', margin: 0 }}>{erroCliente}</p>}
                   <div style={{ display: 'flex', gap: '.5rem' }}>
                     <button type="button" className="primario" style={{ flex: 1 }} onClick={salvarNovoCliente} disabled={salvandoCliente || !novoNome.trim()}>Cadastrar e usar</button>
