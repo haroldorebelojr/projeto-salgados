@@ -277,7 +277,6 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
         )}
 
         {pedido.observacao && <p><strong>Obs:</strong> {pedido.observacao}</p>}
-        <Erro msg={erro} />
 
         <footer style={{ flexWrap: 'wrap', gap: '.5rem' }}>
           {gestor && !sinalPago && pedido.situacao !== 'cancelado' && pedido.situacao !== 'expedido' && (
@@ -326,6 +325,7 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
           </div>
         )}
         {sucesso && <p style={{ background: '#d1fae5', border: '1px solid #6ee7b7', borderRadius: '.5rem', padding: '.6rem 1rem', margin: 0, color: '#065f46', fontWeight: 600 }}>{sucesso}</p>}
+        <Erro msg={erro} />
 
       </div>
     </Modal>
