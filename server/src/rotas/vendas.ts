@@ -179,19 +179,20 @@ export async function registrarVendas(app: FastifyInstance) {
     });
   });
 
-  // Registra o pagamento do sinal; se estava aguardando, confirma o pedido.
+  // Registra o pagamento do sinal; aceita valor customizado opcional.
   app.post('/api/pedidos/:id/sinal', { preHandler: exigir('gestor') }, async (req, reply) => {
     const id = Number((req.params as Corpo).id);
-    const { forma } = req.body as Corpo;
+    const { forma, valor } = req.body as Corpo;
     if (!['pix', 'cartao'].includes(String(forma))) return reply.code(400).send({ erro: 'Use pix ou cartao.' });
     return tx(async (c) => {
       const [pedido] = await q('select * from pedido where id = $1', [id], c);
       if (!pedido) return reply.code(404).send({ erro: 'Pedido não encontrado.' });
+      const novoSinal = valor != null && Number(valor) > 0 ? Number(valor) : pedido.sinal;
       const { rows: [p] } = await c.query(
-        `update pedido set sinal_forma = $2, sinal_pago_em = now(),
+        `update pedido set sinal_forma = $2, sinal_pago_em = now(), sinal = $3,
                            situacao = case when situacao = 'aguardando_pagamento' then 'confirmado' else situacao end
-         where id = $1 returning *`, [id, forma]);
-      await auditar(c, req.usuario!.id, 'sinal pago', 'pedido', id, { forma });
+         where id = $1 returning *`, [id, forma, novoSinal]);
+      await auditar(c, req.usuario!.id, 'sinal pago', 'pedido', id, { forma, sinal: novoSinal });
       if (pedido.situacao === 'aguardando_pagamento') notificarCliente('confirmado', id);
       return p;
     });

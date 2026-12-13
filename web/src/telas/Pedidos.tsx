@@ -148,6 +148,8 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
   const [aguarda, setAguarda] = useState(false);
   const [sucesso, setSucesso] = useState('');
   const [acao, setAcao] = useState<AcaoPendente | null>(null);
+  const [editandoSinal, setEditandoSinal] = useState(false);
+  const [valorSinal, setValorSinal] = useState('');
   const proxima = PROXIMA[pedido.situacao as Situacao];
 
   // Sempre re-busca o pedido completo (com itens e cliente) após qualquer ação.
@@ -189,9 +191,14 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
 
   function pagarSinal(forma: 'pix' | 'cartao') {
     const rotulo = forma === 'pix' ? 'Pix' : 'Cartão';
+    const valor = valorSinal ? Number(valorSinal.replace(',', '.')) : undefined;
     pedirConfirmacao(
-      `Confirmar recebimento do sinal via ${rotulo}?`,
-      async () => { await api(`/pedidos/${pedido.id}/sinal`, { forma }); return `Sinal registrado via ${rotulo}.`; }
+      `Confirmar recebimento do sinal via ${rotulo}${valor ? ` — R$ ${valor.toFixed(2).replace('.', ',')}` : ''}?`,
+      async () => {
+        await api(`/pedidos/${pedido.id}/sinal`, { forma, ...(valor ? { valor } : {}) });
+        setEditandoSinal(false);
+        return `Sinal registrado via ${rotulo}.`;
+      }
     );
   }
 
@@ -276,10 +283,31 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
 
         <footer style={{ flexWrap: 'wrap', gap: '.5rem' }}>
           {gestor && !sinalPago && pedido.situacao !== 'cancelado' && pedido.situacao !== 'expedido' && (
-            <>
-              <button className="fantasma" onClick={() => pagarSinal('pix')} disabled={aguarda}>Sinal: Pix</button>
-              <button className="fantasma" onClick={() => pagarSinal('cartao')} disabled={aguarda}>Sinal: Cartão</button>
-            </>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', flex: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '.88rem', color: 'var(--suave)' }}>
+                  Sinal: {editandoSinal
+                    ? <input type="number" min="0" step="0.01" value={valorSinal} placeholder={String(Number(pedido.sinal).toFixed(2))}
+                        onChange={(e) => setValorSinal(e.target.value)}
+                        style={{ width: '7rem', display: 'inline-block' }} />
+                    : <strong style={{ color: 'var(--tinta)' }}>{brl(pedido.sinal)}</strong>}
+                </span>
+                <button type="button" className="fantasma" style={{ minHeight: 32, padding: '0 .5rem', fontSize: '.8rem' }}
+                  onClick={() => { setEditandoSinal(!editandoSinal); setValorSinal(''); }}>
+                  {editandoSinal ? 'Cancelar' : '✏ Editar valor'}
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: '.5rem' }}>
+                <button className="primario" style={{ flex: 1, background: '#10b981', borderColor: '#10b981' }}
+                  onClick={() => pagarSinal('pix')} disabled={aguarda}>
+                  💚 Pix
+                </button>
+                <button className="primario" style={{ flex: 1, background: '#3b82f6', borderColor: '#3b82f6' }}
+                  onClick={() => pagarSinal('cartao')} disabled={aguarda}>
+                  💳 Cartão
+                </button>
+              </div>
+            </div>
           )}
           {proxima && pedido.situacao !== 'cancelado' && (
             <button className="primario" onClick={avancar} disabled={aguarda}>{ROTULO_PROXIMA[proxima]}</button>
