@@ -295,7 +295,7 @@ function DetalhePedido({ pedido, gestor, onFechar, onAtualizar }: {
 // ---------------------------------------------------------------- Novo pedido (4 passos)
 
 function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar: () => void; onSalvar: () => void }) {
-  const { dados: clientes } = useDados<any[]>('/clientes');
+  const { dados: clientes, recarregar: recarregarClientes } = useDados<any[]>('/clientes');
   const { dados: produtos } = useDados<any[]>('/produtos');
   const [passo, setPasso] = useState(1);
   const [erro, setErro] = useState('');
@@ -407,6 +407,7 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
       setClienteSelecionado(true);
       setCadastrandoCliente(false);
       setBuscaCliente('');
+      recarregarClientes();
     } catch (e: any) { setErroCliente(e.message); }
     finally { setSalvandoCliente(false); }
   }
