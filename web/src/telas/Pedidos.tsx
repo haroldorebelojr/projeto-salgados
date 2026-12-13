@@ -452,14 +452,16 @@ function NovoPedido({ gestor, onFechar, onSalvar }: { gestor: boolean; onFechar:
                 </>
               )}
             </div>
-            <label className="campo"><span>Canal de venda</span>
-              <select value={canal} onChange={(e) => setCanal(e.target.value)}>
-                <option value="direto">Direto</option>
-                <option value="whatsapp">WhatsApp</option>
-                <option value="ifood">iFood</option>
-                <option value="site">Site</option>
-              </select>
-            </label>
+            <div className="campo">
+              <span>Canal de venda</span>
+              <div className="opcoes">
+                {([['direto','🤝 Direto'],['whatsapp','💬 WhatsApp'],['ifood','🛵 iFood'],['site','🌐 Site']] as [string,string][]).map(([v,r]) => (
+                  <button key={v} type="button" className={'opcao' + (canal === v ? ' sim' : '')} onClick={() => setCanal(v)}>
+                    <strong>{r}</strong>
+                  </button>
+                ))}
+              </div>
+            </div>
             <label className="campo"><span>Data e hora de entrega / retirada *</span>
               <input type="datetime-local" value={entregaEm} onChange={(e) => setEntregaEm(e.target.value)} required />
             </label>
