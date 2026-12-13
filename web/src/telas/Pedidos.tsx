@@ -55,8 +55,23 @@ export function Pedidos({ gestor }: { gestor: boolean }) {
       : `/pedidos?data_inicio=${inicio}&data_fim=${fim}${situacao ? `&situacao=${situacao}` : ''}`;
   const { dados, erro, recarregar } = useDados<any[]>(url);
 
-  const linhas = (dados ?? []).filter((p) =>
-    !filtro.trim() || contem(`${p.cliente_nome ?? ''} ${p.itens?.map((i: any) => i.produto_nome).join(' ')}`, filtro));
+  const termo = filtro.trim();
+
+  function pedidoCasa(p: any): boolean {
+    if (!termo) return true;
+    const ref = `GPA-${String(p.id).padStart(5, '0')}`;
+    const dataStr = new Date(p.entrega_em).toLocaleDateString('pt-BR');
+    const itensStr = (p.itens as any[] ?? []).map((i: any) => `${i.produto_nome} ${i.produto_tamanho}`).join(' ');
+    return contem(`${p.cliente_nome ?? ''} ${ref} ${p.id} ${dataStr} ${itensStr}`, termo);
+  }
+
+  function itensMarcados(p: any): any[] {
+    if (!termo) return [];
+    const itensStr = (i: any) => contem(`${i.produto_nome} ${i.produto_tamanho}`, termo);
+    return (p.itens as any[] ?? []).filter(itensStr);
+  }
+
+  const linhas = (dados ?? []).filter(pedidoCasa);
 
   const LABEL_PERIODO: Record<Periodo, string> = { proximos: 'Próximos 10', dia: 'Hoje', semana: 'Semana', '15': '15 dias', mes: 'Mês' };
 
@@ -88,15 +103,29 @@ export function Pedidos({ gestor }: { gestor: boolean }) {
       <Erro msg={erro} />
       {dados && !linhas.length && <Vazio>{periodo === 'proximos' ? 'Nenhum pedido pendente.' : `Nenhum pedido no período${filtro ? ` com "${filtro}"` : ''}.`}</Vazio>}
       <div className="grade-obj">
-        {linhas.map((p) => (
-          <Objeto key={p.id} titulo={p.cliente_nome ?? 'Sem cliente'} sub={`GPA-${String(p.id).padStart(5, '0')}`} onClick={() => setAberto(p)}
-            cor={p.situacao === 'cancelado' ? 'vermelho' : p.situacao === 'aguardando_pagamento' ? 'amarelo' : undefined}>
-            <Selo cor={COR_SIT[p.situacao as Situacao]}>{NOME_SIT[p.situacao as Situacao]}</Selo>
-            <small>{p.forma === 'frito' ? '🔥 Frito' : '❄ Congelado'} · {new Date(p.entrega_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small>
-            <small>{(p.itens as any[]).map((i) => `${i.quantidade}× ${i.produto_nome} ${i.produto_tamanho}`).join(', ')}</small>
-            {gestor && p.valor_total > 0 && <span className="obj-numero">{brl(Math.max(0, Number(p.valor_total) - Number(p.desconto ?? 0) + Number(p.taxa_entrega)))}</span>}
-          </Objeto>
-        ))}
+        {linhas.map((p) => {
+          const marcados = itensMarcados(p);
+          return (
+            <Objeto key={p.id} titulo={p.cliente_nome ?? 'Sem cliente'} sub={`GPA-${String(p.id).padStart(5, '0')}`} onClick={() => setAberto(p)}
+              cor={p.situacao === 'cancelado' ? 'vermelho' : p.situacao === 'aguardando_pagamento' ? 'amarelo' : undefined}>
+              <Selo cor={COR_SIT[p.situacao as Situacao]}>{NOME_SIT[p.situacao as Situacao]}</Selo>
+              <small>{p.forma === 'frito' ? '🔥 Frito' : '❄ Congelado'} · {new Date(p.entrega_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small>
+              {marcados.length > 0 ? (
+                <div className="marcadores-busca">
+                  {marcados.map((i: any) => (
+                    <span key={i.id} className="marcador-item">{i.quantidade}× {i.produto_nome} {i.produto_tamanho}</span>
+                  ))}
+                  {(p.itens as any[]).length > marcados.length && (
+                    <span className="marcador-resto">+{(p.itens as any[]).length - marcados.length} outros</span>
+                  )}
+                </div>
+              ) : (
+                <small>{(p.itens as any[]).map((i: any) => `${i.quantidade}× ${i.produto_nome} ${i.produto_tamanho}`).join(', ')}</small>
+              )}
+              {gestor && p.valor_total > 0 && <span className="obj-numero">{brl(Math.max(0, Number(p.valor_total) - Number(p.desconto ?? 0) + Number(p.taxa_entrega)))}</span>}
+            </Objeto>
+          );
+        })}
       </div>
       {aberto && (
         <DetalhePedido pedido={aberto} gestor={gestor} onFechar={() => setAberto(null)}
