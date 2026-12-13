@@ -312,57 +312,36 @@ function CardKanban({ pedido: p, onAtualizar }: { pedido: Pedido; onAtualizar: (
 
   return (
     <div className={`kanban-card ${p.forma === 'frito' ? 'card-frito' : 'card-congelado'} ${p.preparo_etapa === 'pronto' ? 'card-pronto' : ''}`}>
-      {/* Referência + cliente */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '.4rem' }}>
-        <div>
-          <strong>{ref}</strong>
-          {p.cliente_nome && <div style={{ fontSize: '.82rem', color: 'var(--suave)' }}>{p.cliente_nome}</div>}
-        </div>
-        <Selo cor={p.forma === 'frito' ? 'vermelho' : 'cinza'}>{p.forma === 'frito' ? '🔥' : '❄'}</Selo>
+      {/* Referência + cliente + tempo numa linha só */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '.3rem', flexWrap: 'wrap' }}>
+        <span style={{ fontWeight: 700, fontSize: '.88rem', whiteSpace: 'nowrap' }}>{ref}</span>
+        {p.cliente_nome && <span style={{ fontSize: '.78rem', color: 'var(--suave)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.cliente_nome.split(' ')[0]}</span>}
+        <span style={{ color: corTempo, fontWeight: 700, fontSize: '.78rem', whiteSpace: 'nowrap' }}>{labelTempo(minutos)}</span>
       </div>
 
-      {/* Tempo */}
-      <div style={{ color: corTempo, fontWeight: 700, fontSize: '.88rem', margin: '.25rem 0' }}>
-        {horaEntrega} · {labelTempo(minutos)}
-      </div>
-
-      {/* Itens */}
-      <div style={{ display: 'grid', gap: '.25rem', margin: '.3rem 0' }}>
+      {/* Itens compactos */}
+      <div style={{ display: 'grid', gap: '.1rem', margin: '.2rem 0' }}>
         {p.itens.map(it => (
-          <div key={it.id} className="lote-item-linha">
-            <span className="lote-item-qty">{it.quantidade}</span>
-            <span className="lote-item-nome">{it.produto_nome} {it.produto_tamanho}</span>
+          <div key={it.id} style={{ display: 'flex', gap: '.3rem', fontSize: '.8rem', alignItems: 'baseline' }}>
+            <span style={{ fontWeight: 800, color: 'var(--marca)', minWidth: '1.8rem', textAlign: 'right' }}>{it.quantidade}</span>
+            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{it.produto_nome} {it.produto_tamanho}</span>
           </div>
         ))}
       </div>
 
-      {/* Etapa atual */}
-      {p.preparo_etapa && p.preparo_etapa !== 'pronto' && (
-        <div className="etapas-barra" style={{ marginBottom: '.4rem' }}>
-          {etapas.map((e, i) => (
-            <div key={e.id} className={`etapa-passo ${i < idxAtual ? 'feito' : i === idxAtual ? 'atual' : 'pendente'}`}>
-              <span className="etapa-icone">{i <= idxAtual ? e.icone : '○'}</span>
-              <span className="etapa-rotulo">{e.rotulo}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {p.observacao && <small style={{ display: 'block', marginBottom: '.4rem' }}>{p.observacao}</small>}
-
+      {p.observacao && <small style={{ display: 'block', fontSize: '.72rem' }}>{p.observacao}</small>}
       <Erro msg={erro} />
 
-      {/* Botões de ação */}
-      <div style={{ display: 'flex', gap: '.4rem' }}>
+      {/* Botões compactos */}
+      <div style={{ display: 'flex', gap: '.3rem', marginTop: '.2rem' }}>
         {anterior && (
-          <button className="fantasma" style={{ minHeight: '48px', fontSize: '.85rem', padding: '0 .75rem', border: '1px solid var(--linha)' }}
-            disabled={carregando} onClick={() => avancar(anterior)}
-            title="Voltar etapa">
-            ← {etapas.find(e => e.id === anterior)?.rotulo}
+          <button className="fantasma" style={{ minHeight: '40px', fontSize: '.8rem', padding: '0 .6rem', border: '1px solid var(--linha)', whiteSpace: 'nowrap' }}
+            disabled={carregando} onClick={() => avancar(anterior)} title="Voltar etapa">
+            ←
           </button>
         )}
         {p.preparo_etapa !== 'pronto' && proxima && (
-          <button className="primario" style={{ flex: 1, minHeight: '48px', fontSize: '.92rem',
+          <button className="primario" style={{ flex: 1, minHeight: '40px', fontSize: '.82rem', padding: '0 .5rem',
             background: p.forma === 'frito' && proxima === 'fritando' ? '#dc2626' : undefined,
             borderColor: p.forma === 'frito' && proxima === 'fritando' ? '#dc2626' : undefined }}
             disabled={carregando} onClick={() => avancar(proxima)}>
@@ -370,7 +349,7 @@ function CardKanban({ pedido: p, onAtualizar }: { pedido: Pedido; onAtualizar: (
           </button>
         )}
         {p.preparo_etapa === 'pronto' && (
-          <button className="primario" style={{ flex: 1, minHeight: '48px', background: 'var(--verde)', borderColor: 'var(--verde)' }}
+          <button className="primario" style={{ flex: 1, minHeight: '40px', fontSize: '.82rem', background: 'var(--verde)', borderColor: 'var(--verde)' }}
             disabled={carregando} onClick={expedir}>
             ✓ Expedir
           </button>
